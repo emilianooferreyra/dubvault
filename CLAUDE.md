@@ -27,6 +27,7 @@ Conceptos que vienen del video y hay que respetar:
 - Go idiomático: paquetes cortos en minúscula, errores explícitos, `context.Context` en todo lo que toque I/O, `log/slog`.
   Enforced by: go test · TestPackageNamesAreLowercase (only lowercase package names)
   Enforced by: golangci-lint · depguard slog-only (only log/slog over the log package)
+  Enforced by: golangci-lint · noctx (only stdlib I/O calls that have a context variant, outside tests)
 - Config por variables de entorno. Sin secretos en el repo (`.env.example` sí).
 - Comunicación con Emiliano en español rioplatense. El código y los comentarios, en inglés.
 - **Al cerrar cada fase, recorré el data flow de punta a punta** con un request real (por ejemplo: `POST /me/plays` → transacción → `GREATEST` → `GET /me/library?sort=recent` devuelve el nuevo orden). Fue la mejora principal del feedback de la entrevista: recorriendo el flujo aparecen las piezas que faltan.
