@@ -4,7 +4,7 @@ export
 
 MIGRATIONS_DIR := db/migrations
 
-.PHONY: up down migrate migrate-down migrate-status sqlc seed run test lint check
+.PHONY: up down migrate migrate-down migrate-status sqlc seed transcode run test lint check
 
 up: ## Start Postgres and wait until it is healthy
 	docker compose up -d --wait
@@ -26,6 +26,9 @@ sqlc: ## Generate typed Go code from db/queries
 
 seed: ## Wipe the database and load demo data
 	go run ./cmd/seed
+
+transcode: ## Transcode audio to HLS: make transcode ITEM=<uuid> IN=<file.mp3>
+	go run ./cmd/transcoder -item "$(ITEM)" -in "$(IN)"
 
 run: ## Run the HTTP API
 	go run ./cmd/api

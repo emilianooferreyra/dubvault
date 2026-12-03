@@ -23,7 +23,7 @@ func packageViolation(path string, src []byte) (string, error) {
 		return "", nil
 	}
 	return fmt.Sprintf("%s: package %q must be one lowercase word, no capitals or underscores (e.g. \"pagination\"). "+
-		"Convention: CLAUDE.md (Go idiomático: paquetes cortos en minúscula)", path, file.Name.Name), nil
+		"See docs/conventions.md#package-names", path, file.Name.Name), nil
 }
 
 func TestPackageNamesAreLowercase(t *testing.T) {

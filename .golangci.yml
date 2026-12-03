@@ -1,5 +1,5 @@
-# golangci-lint v2. Each rule here enforces one written convention of
-# CLAUDE.md; its message tells the agent what to do instead.
+# golangci-lint v2. Each rule enforces one convention from docs/conventions.md;
+# its message says what to do instead and links to the convention.
 # Run: make lint (golangci-lint 2.15+).
 version: "2"
 
@@ -12,49 +12,49 @@ linters:
   settings:
     depguard:
       rules:
-        # Convention: CLAUDE.md "nada de ORM, nada de frameworks opacos" and Stack ("Sin framework").
+        # docs/conventions.md#dependencies
         no-orm-or-http-framework:
           list-mode: lax
           files: ["$all"]
           deny:
             - pkg: github.com/gin-gonic/gin
-              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). See docs/conventions.md#dependencies"
             - pkg: github.com/labstack/echo
-              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). See docs/conventions.md#dependencies"
             - pkg: github.com/gofiber/fiber
-              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). See docs/conventions.md#dependencies"
             - pkg: github.com/go-chi/chi
-              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). See docs/conventions.md#dependencies"
             - pkg: github.com/gorilla/mux
-              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). See docs/conventions.md#dependencies"
             - pkg: gorm.io
-              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
+              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. See docs/conventions.md#dependencies"
             - pkg: entgo.io
-              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
+              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. See docs/conventions.md#dependencies"
             - pkg: github.com/uptrace/bun
-              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
-        # Convention: CLAUDE.md (Go idiomático: log/slog).
+              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. See docs/conventions.md#dependencies"
+        # docs/conventions.md#logging
         slog-only:
           list-mode: lax
           files: ["$all"]
           deny:
             - pkg: log$
-              desc: "Log with log/slog (slog.Info, logger.ErrorContext...). Convention: CLAUDE.md (Go idiomático)"
+              desc: "Log with log/slog (slog.Info, logger.ErrorContext...). See docs/conventions.md#logging"
     forbidigo:
       analyze-types: true
       forbid:
-      - pattern: ^http\.Error$
-        pkg: ^net/http$
-        # Convention: CLAUDE.md (Errores con formato JSON consistente).
-        msg: "http.Error answers text/plain. Use httpx.WriteError(w, status, code, message). Convention: CLAUDE.md (errores JSON)"
-      - pattern: ^exec\.Command$
-        pkg: ^os/exec$
-        # Convention: CLAUDE.md (Transcoder: usá exec.CommandContext).
-        msg: "Use exec.CommandContext(ctx, ...) so the process stops with its context. Convention: CLAUDE.md (Transcoder)"
+        # docs/conventions.md#http-errors
+        - pattern: ^http\.Error$
+          pkg: ^net/http$
+          msg: "http.Error answers text/plain. Use httpx.WriteError(w, status, code, message). See docs/conventions.md#http-errors"
+        # docs/conventions.md#external-processes
+        - pattern: ^exec\.Command$
+          pkg: ^os/exec$
+          msg: "Use exec.CommandContext(ctx, ...) so the process stops with its context. See docs/conventions.md#external-processes"
   exclusions:
     rules:
-      # noctx scope: production I/O. httptest requests in tests do no I/O.
-      # Convention: CLAUDE.md (context.Context en todo lo que toque I/O).
+      # docs/conventions.md#context-and-io: tests are exempt
+      # (httptest.NewRequest does no real I/O).
       - path: _test\.go
         linters:
           - noctx

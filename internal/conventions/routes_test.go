@@ -41,7 +41,7 @@ func routeViolations(path string, src []byte) ([]string, error) {
 		}
 		out = append(out, fmt.Sprintf(
 			"%s: route %q has no HTTP method; write it as \"GET %s\" (net/http method routing, Go 1.22+). "+
-				"Convention: CLAUDE.md (Stack: HTTP)", fset.Position(lit.Pos()), pattern, pattern))
+				"See docs/conventions.md#routes", fset.Position(lit.Pos()), pattern, pattern))
 		return true
 	})
 	return out, nil

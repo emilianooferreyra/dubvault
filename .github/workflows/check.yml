@@ -1,5 +1,5 @@
-# Same gate as "make check": convention rules (golangci-lint) and tests.
-# This is the required check for every PR; CodeRabbit is advisory.
+# Pull request gate, same as "make check": convention rules (golangci-lint,
+# see docs/conventions.md) and tests.
 name: check
 
 on:
@@ -22,5 +22,7 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
+      - name: Install ffmpeg (transcode tests)
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Test
         run: go test ./...
