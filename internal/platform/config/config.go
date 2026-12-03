@@ -19,6 +19,13 @@ type Config struct {
 	MediaDir string
 	// FFmpegPath is the ffmpeg binary used by the transcoder.
 	FFmpegPath string
+	// MediaSecret signs media URLs. Only the API needs it; it checks the
+	// length at startup.
+	MediaSecret string
+	// MediaURLTTL is how long a signed media URL works.
+	MediaURLTTL time.Duration
+	// PublicBaseURL is where clients reach the API; media URLs are built on it.
+	PublicBaseURL string
 }
 
 // Load reads the configuration from the process environment.
@@ -35,6 +42,9 @@ func load(getenv func(string) string) (Config, error) {
 		ShutdownTimeout: 10 * time.Second,
 		MediaDir:        valueOr(getenv("MEDIA_DIR"), "./media"),
 		FFmpegPath:      valueOr(getenv("FFMPEG_PATH"), "ffmpeg"),
+		MediaSecret:     getenv("MEDIA_SECRET"),
+		MediaURLTTL:     time.Hour,
+		PublicBaseURL:   valueOr(getenv("PUBLIC_BASE_URL"), "http://localhost:8080"),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -53,6 +63,14 @@ func load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("config: invalid SHUTDOWN_TIMEOUT %q", v)
 		}
 		cfg.ShutdownTimeout = d
+	}
+
+	if v := getenv("MEDIA_URL_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("config: invalid MEDIA_URL_TTL %q", v)
+		}
+		cfg.MediaURLTTL = d
 	}
 
 	return cfg, nil

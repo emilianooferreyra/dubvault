@@ -19,6 +19,7 @@ import (
 	"github.com/emilianooferreyra/dubvault/internal/platform/database"
 	"github.com/emilianooferreyra/dubvault/internal/platform/health"
 	"github.com/emilianooferreyra/dubvault/internal/platform/httpx"
+	"github.com/emilianooferreyra/dubvault/internal/playback"
 )
 
 func main() {
@@ -32,6 +33,12 @@ func run() error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+
+	// Fail before touching the network if media URLs cannot be signed.
+	signer, err := playback.NewSigner([]byte(cfg.MediaSecret), cfg.MediaURLTTL)
+	if err != nil {
+		return fmt.Errorf("config: MEDIA_SECRET: %w (generate one with: openssl rand -base64 48)", err)
 	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
@@ -54,13 +61,15 @@ func run() error {
 
 	queries := db.New(pool)
 	catalog.NewHandler(catalog.NewService(queries), logger).Register(mux, auth.Middleware)
+	playback.NewHandler(playback.NewService(queries, signer, cfg.PublicBaseURL), signer, cfg.MediaDir, logger).
+		Register(mux, auth.Middleware)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           httpx.LogRequests(logger, mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		// No WriteTimeout: /media will stream files and must not be cut mid-response.
+		// No WriteTimeout: /media streams files and must not be cut mid-response.
 		IdleTimeout: 60 * time.Second,
 	}
 
