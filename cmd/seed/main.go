@@ -127,12 +127,12 @@ func seed(ctx context.Context, q *db.Queries) error {
 		{
 			key: "dubplate-sessions", kind: "album", title: "Dubplate Sessions",
 			description: "Debut album by Kora Vale.", notes: "Recorded live to tape.",
-			items: albumA, addedAt: base, lastListenedAt: ptr(base.AddDate(0, 0, 20)),
+			items: albumA, addedAt: base, lastListenedAt: new(base.AddDate(0, 0, 20)),
 		},
 		{
 			key: "late-night-rotation", kind: "playlist", title: "Late Night Rotation",
 			description: "Slow, heavy and warm.", owner: &demoUserID,
-			items: playlist, addedAt: base.AddDate(0, 0, 2), lastListenedAt: ptr(base.AddDate(0, 0, 25)),
+			items: playlist, addedAt: base.AddDate(0, 0, 2), lastListenedAt: new(base.AddDate(0, 0, 25)),
 		},
 		{
 			key: "sound-system-stories", kind: "podcast", title: "Sound System Stories",
@@ -259,5 +259,3 @@ func createCollection(ctx context.Context, q *db.Queries, c collectionSpec) erro
 	}
 	return nil
 }
-
-func ptr[T any](v T) *T { return &v }
