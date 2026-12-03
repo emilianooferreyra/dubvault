@@ -15,6 +15,10 @@ type Config struct {
 	DatabaseURL     string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
+	// MediaDir holds one HLS folder per item: {MediaDir}/{item_id}/master.m3u8.
+	MediaDir string
+	// FFmpegPath is the ffmpeg binary used by the transcoder.
+	FFmpegPath string
 }
 
 // Load reads the configuration from the process environment.
@@ -29,6 +33,8 @@ func load(getenv func(string) string) (Config, error) {
 		DatabaseURL:     getenv("DATABASE_URL"),
 		LogLevel:        slog.LevelInfo,
 		ShutdownTimeout: 10 * time.Second,
+		MediaDir:        valueOr(getenv("MEDIA_DIR"), "./media"),
+		FFmpegPath:      valueOr(getenv("FFMPEG_PATH"), "ffmpeg"),
 	}
 
 	if cfg.DatabaseURL == "" {

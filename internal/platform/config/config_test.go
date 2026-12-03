@@ -24,6 +24,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ShutdownTimeout != 10*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 10s", cfg.ShutdownTimeout)
 	}
+	if cfg.MediaDir != "./media" || cfg.FFmpegPath != "ffmpeg" {
+		t.Errorf("MediaDir = %q, FFmpegPath = %q; want ./media, ffmpeg", cfg.MediaDir, cfg.FFmpegPath)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -32,11 +35,14 @@ func TestLoadOverrides(t *testing.T) {
 		"HTTP_ADDR":        ":9000",
 		"LOG_LEVEL":        "debug",
 		"SHUTDOWN_TIMEOUT": "3s",
+		"MEDIA_DIR":        "/srv/media",
+		"FFMPEG_PATH":      "/opt/bin/ffmpeg",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second {
+	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second ||
+		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" {
 		t.Errorf("overrides not applied: %+v", cfg)
 	}
 }

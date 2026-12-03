@@ -68,3 +68,21 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** library cursors include `s` (the sort) and are rejected with `400 invalid_cursor` if reused with another sort. `limit > 100` is silently capped to 100; `limit < 1` or non-numeric is `400 invalid_limit`. Timestamps in cursors and responses are UTC.
 - **Discarded:** a bare `{v, id}` cursor. Reusing a `recent` cursor with `sort=added` would compare a `last_listened_at` against `added_at` and silently return wrong pages.
 - **Risk:** none relevant.
+
+## 012 — Transcode into a temporary folder, then swap it in
+
+- **Chosen:** the transcoder writes into `{MEDIA_DIR}/.tmp-{item_id}-*` and only renames it to `{MEDIA_DIR}/{item_id}` when ffmpeg succeeds. Re-running replaces the previous package; the `assets` row is upserted.
+- **Discarded:** writing straight into `{MEDIA_DIR}/{item_id}`. A failed or cancelled run would leave a half-written package that `/media` could serve, and would destroy the previous good one.
+- **Risk:** between removing the old folder and the rename there is a short moment with no package. Acceptable for a CLI run by hand; a CDN deploy would upload a new versioned path instead.
+
+## 013 — `assets.manifest_path` is relative to `MEDIA_DIR`
+
+- **Chosen:** the row stores `{item_id}/master.m3u8`; `MEDIA_DIR` (default `./media`) says where that lives.
+- **Discarded:** an absolute path. Moving the media folder, or running in a container, would break every row.
+- **Risk:** the API and the transcoder must agree on `MEDIA_DIR`. Both read it from the same config.
+
+## 014 — Rendition folders named by bitrate, first audio stream only
+
+- **Chosen:** `-var_stream_map "a:0,name:64k ..."` gives `64k/`, `128k/`, `256k/` instead of `0/`, `1/`, `2/`, and `-map 0:a:0` maps only the first audio stream. ffmpeg runs with `-loglevel error` and the tail of stderr goes into the error.
+- **Discarded:** the reference command's `-map 0:a`, which maps every audio stream: an input with two audio tracks would produce six renditions.
+- **Risk:** the AAC encoder in some ffmpeg builds differs in quality; v1 accepts the native `aac` encoder.
