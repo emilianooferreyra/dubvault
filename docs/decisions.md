@@ -25,3 +25,28 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** `postgres:18-alpine`, the current major release.
 - **Discarded:** Postgres 16. Postgres has no LTS releases: every major gets about 5 years of fixes, so 16 is only older, not more stable. Upgrading a major later needs `pg_upgrade` or a dump/restore; today there is no data, so switching is free. 18 also ships native `uuidv7()` (time-ordered UUIDs).
 - **Risk:** the 18 image stores data in `/var/lib/postgresql/18/docker` and declares the volume at `/var/lib/postgresql`. A 16-style mount at `.../data` makes the container refuse to start.
+
+## 005 — `uuidv7()` as default ID, deterministic UUIDv5 in the seed
+
+- **Chosen:** primary keys default to `uuidv7()` (native in Postgres 18). The seed passes its own IDs built with UUIDv5 (`uuid.NewSHA1(namespace, key)`).
+- **Discarded:** `gen_random_uuid()` (v4). Random IDs land on random index pages; v7 is time-ordered, so inserts append to the end of the B-tree. `bigserial` was discarded because IDs show up in public URLs and would leak counts.
+- **Why UUIDv5 in the seed:** re-running the seed keeps the same item IDs, so `./media/{item_id}` folders from the transcoder stay valid.
+- **Risk:** v7 IDs embed their creation time. Not sensitive here.
+
+## 006 — `collections.item_count` is denormalized
+
+- **Chosen:** a stored `item_count` column, refreshed by `RefreshCollectionItemCount` after items change.
+- **Discarded:** `count(*)` per row on every library page. The library list is the hottest read and `CollectionSummary` is meant to be light.
+- **Risk:** the column can drift if someone writes `collection_items` without refreshing it. v1 has no API to edit collections (only the seed), so the only writer is under control. A trigger is the next step if that changes.
+
+## 007 — `description` and `notes` live in `collections`
+
+- **Chosen:** two `text NOT NULL DEFAULT ''` columns on `collections`, which back `CollectionDetail`.
+- **Discarded:** a separate `collection_details` table. Two short text columns do not justify a join; the API keeps them apart by only selecting them for the detail screen.
+- **Risk:** none relevant for v1.
+
+## 008 — The seed wipes the database
+
+- **Chosen:** `make seed` runs `TRUNCATE users, playable_items, collections CASCADE` and reloads everything in one transaction. The demo user is fixed: `00000000-0000-0000-0000-000000000001`.
+- **Discarded:** an upsert-based seed. It must handle leftovers from previous runs; starting from zero is simpler and deterministic.
+- **Risk:** it also empties `plays`, `episode_progress` and `assets`. After re-seeding, re-run the transcoder (the files on disk stay valid thanks to 005).

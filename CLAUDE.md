@@ -78,7 +78,7 @@ users            (id uuid pk, created_at)
 playable_items   (id uuid pk, kind text check (kind in ('track','episode')),
                   title, artist, duration_ms int, created_at)
 collections      (id uuid pk, type text check (type in ('playlist','album','podcast')),
-                  title, artwork_url, owner_id uuid null, item_count int, updated_at)
+                  title, description, notes, artwork_url, owner_id uuid null, item_count int, updated_at)
 collection_items (collection_id, item_id, position int, added_at,
                   pk (collection_id, position))
 user_library     (user_id, collection_id, added_at, last_listened_at null,
