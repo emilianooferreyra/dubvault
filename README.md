@@ -39,6 +39,8 @@ The response has `items` and a `next_cursor`. Pass it as `cursor=` to get the ne
 | 6 | Play ingestion and episode progress | Planned |
 | 7 | Integration tests and full docs | Planned |
 
+Agreed work that is not scheduled yet (real song import, CORS for the web client...) is in [`docs/roadmap.md`](docs/roadmap.md).
+
 ## API
 
 Every route except `/healthz` needs an `X-User-ID` header (a UUID). This is a v1 placeholder for real auth, isolated in `internal/platform/auth`.
