@@ -11,6 +11,7 @@ Inspirado en el mock interview "Senior iOS Engineer Mock Interview – Spotify A
 Conceptos que vienen del video y hay que respetar:
 - Library con dos órdenes: `recent` (último escuchado) y `added` (fecha de agregado).
 - **Paginación por cursor**, no por offset, porque la library cambia mientras el usuario scrollea.
+  Enforced by: go test · TestQueriesDoNotUseOffset (only in db/queries)
 - **El sort se hace en el backend.** Ordenar en el cliente sobre una lista paginada rompe el orden.
 - `CollectionSummary` liviano (sin tracks) separado de `CollectionDetail`.
 - `PlayableItem` genérico: `track` (siempre arranca de 0) o `episode` (retoma el progreso).
