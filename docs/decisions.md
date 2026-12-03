@@ -86,3 +86,21 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** `-var_stream_map "a:0,name:64k ..."` gives `64k/`, `128k/`, `256k/` instead of `0/`, `1/`, `2/`, and `-map 0:a:0` maps only the first audio stream. ffmpeg runs with `-loglevel error` and the tail of stderr goes into the error.
 - **Discarded:** the reference command's `-map 0:a`, which maps every audio stream: an input with two audio tracks would produce six renditions.
 - **Risk:** the AAC encoder in some ffmpeg builds differs in quality; v1 accepts the native `aac` encoder.
+
+## 015 — Media URLs: HMAC token in the path, signature checked before expiry
+
+- **Chosen:** `/media/{token}/{exp}/{item_id}/{file}` with `token = base64url(HMAC-SHA256(MEDIA_SECRET, item_id|exp))`, compared with `hmac.Equal`. The token covers the item and the expiry, not the file, so the relative segment URLs of the manifest (`64k/seg_000.ts`) inherit a valid path. A bad signature is reported before an expired one, so a forged `exp` never reads as "expired". `MEDIA_SECRET` must be at least 32 bytes and the API refuses to start without it.
+- **Discarded:** the token in a query string (segments are fetched with relative URLs and lose it); one token per file (the manifest would need rewriting on every request); JWT (a dependency and a header for what one HMAC does).
+- **Risk:** anyone holding the URL can play that item until `exp` (1 h by default, `MEDIA_URL_TTL`). Rotating `MEDIA_SECRET` invalidates every URL already handed out; clients ask `/stream` again.
+
+## 016 — `/media` serves through `os.Root`, only HLS files
+
+- **Chosen:** each request opens `{MEDIA_DIR}/{item_id}` with `os.OpenRoot` and the file inside it. `os.Root` rejects any path that leaves that folder, with `..` or through a symlink. Only `.m3u8` and `.ts` regular files are served, with their HLS content types, through `http.ServeContent` (Range requests work). `Access-Control-Allow-Origin: *` lets a web client load the audio; `Cache-Control: private, max-age` lasts until the URL expires.
+- **Discarded:** `http.FileServer` (directory listings, any file type) and manual `filepath.Clean` checks (easy to get wrong, and they miss symlinks).
+- **Risk:** Go reads every byte from disk; under load this belongs to a CDN (see the README).
+
+## 017 — Absolute `manifest_url` from `PUBLIC_BASE_URL`
+
+- **Chosen:** `/stream` returns `{PUBLIC_BASE_URL}/media/...` (default `http://localhost:8080`). A mobile player needs a full URL.
+- **Discarded:** building it from the request's `Host` header: behind a proxy it is the internal host, and a client can send any value.
+- **Risk:** a wrong `PUBLIC_BASE_URL` produces URLs the client cannot reach. On a phone, `localhost` is the phone itself: point it to the machine's LAN IP when testing on a device.
