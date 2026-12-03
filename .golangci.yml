@@ -7,6 +7,7 @@ linters:
   default: none
   enable:
     - depguard
+    - forbidigo
   settings:
     depguard:
       rules:
@@ -38,3 +39,10 @@ linters:
           deny:
             - pkg: log$
               desc: "Log with log/slog (slog.Info, logger.ErrorContext...). Convention: CLAUDE.md (Go idiomático)"
+    forbidigo:
+      analyze-types: true
+      forbid:
+      - pattern: ^http\.Error$
+        pkg: ^net/http$
+        # Convention: CLAUDE.md (Errores con formato JSON consistente).
+        msg: "http.Error answers text/plain. Use httpx.WriteError(w, status, code, message). Convention: CLAUDE.md (errores JSON)"

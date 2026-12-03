@@ -127,6 +127,7 @@ Formas de respuesta (alineadas con el diagrama de la entrevista):
 Diferencia deliberada con el diagrama: allá `lastListenAt` estaba en `CollectionSummary`. Acá vive en `LibraryItem`/`user_library`, porque es un dato **por usuario** y no de la colección.
 
 Errores con formato JSON consistente: `{"error": {"code": "...", "message": "..."}}`.
+Enforced by: golangci-lint · forbidigo http.Error (only handlers that answer with http.Error)
 
 ### Paginación keyset
 - Cursor **opaco**: `base64url(json{v: <valor del sort>, id: <uuid>})`.
