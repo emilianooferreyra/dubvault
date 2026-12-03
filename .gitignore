@@ -1,0 +1,9 @@
+.env
+/media/
+/bin/
+*.test
+coverage.out
+
+
+.atl
+.claude

@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: dubvault
+      POSTGRES_PASSWORD: dubvault
+      POSTGRES_DB: dubvault
+    ports:
+      - "5432:5432"
+    volumes:
+      # Since image 18, data lives in /var/lib/postgresql/<major>/docker; mount the parent.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dubvault -d dubvault"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

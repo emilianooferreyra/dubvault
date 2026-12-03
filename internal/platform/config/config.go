@@ -1,0 +1,60 @@
+// Package config loads runtime configuration from environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"time"
+)
+
+// Config holds every setting the API needs at startup.
+type Config struct {
+	HTTPAddr        string
+	DatabaseURL     string
+	LogLevel        slog.Level
+	ShutdownTimeout time.Duration
+}
+
+// Load reads the configuration from the process environment.
+func Load() (Config, error) {
+	return load(os.Getenv)
+}
+
+// load is split out so tests can inject a fake environment.
+func load(getenv func(string) string) (Config, error) {
+	cfg := Config{
+		HTTPAddr:        valueOr(getenv("HTTP_ADDR"), ":8080"),
+		DatabaseURL:     getenv("DATABASE_URL"),
+		LogLevel:        slog.LevelInfo,
+		ShutdownTimeout: 10 * time.Second,
+	}
+
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("config: DATABASE_URL is required")
+	}
+
+	if v := getenv("LOG_LEVEL"); v != "" {
+		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
+			return Config{}, fmt.Errorf("config: invalid LOG_LEVEL %q: %w", v, err)
+		}
+	}
+
+	if v := getenv("SHUTDOWN_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("config: invalid SHUTDOWN_TIMEOUT %q", v)
+		}
+		cfg.ShutdownTimeout = d
+	}
+
+	return cfg, nil
+}
+
+func valueOr(v, fallback string) string {
+	if v == "" {
+		return fallback
+	}
+	return v
+}
