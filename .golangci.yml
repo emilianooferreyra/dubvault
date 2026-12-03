@@ -46,3 +46,7 @@ linters:
         pkg: ^net/http$
         # Convention: CLAUDE.md (Errores con formato JSON consistente).
         msg: "http.Error answers text/plain. Use httpx.WriteError(w, status, code, message). Convention: CLAUDE.md (errores JSON)"
+      - pattern: ^exec\.Command$
+        pkg: ^os/exec$
+        # Convention: CLAUDE.md (Transcoder: usá exec.CommandContext).
+        msg: "Use exec.CommandContext(ctx, ...) so the process stops with its context. Convention: CLAUDE.md (Transcoder)"

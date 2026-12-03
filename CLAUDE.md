@@ -175,6 +175,7 @@ ffmpeg -i in.mp3 -vn \
   out/%v/index.m3u8
 ```
 Usá `exec.CommandContext` y capturá stderr para los errores.
+Enforced by: golangci-lint · forbidigo exec.Command
 
 ## Plan para hoy (en fases)
 
