@@ -31,3 +31,10 @@ linters:
               desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
             - pkg: github.com/uptrace/bun
               desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
+        # Convention: CLAUDE.md (Go idiomático: log/slog).
+        slog-only:
+          list-mode: lax
+          files: ["$all"]
+          deny:
+            - pkg: log$
+              desc: "Log with log/slog (slog.Info, logger.ErrorContext...). Convention: CLAUDE.md (Go idiomático)"
