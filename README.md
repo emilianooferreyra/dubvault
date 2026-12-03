@@ -99,7 +99,7 @@ In production, a CDN would serve the media (CloudFront signed cookies, Cloudflar
 | `make migrate-down` | Roll back the last migration |
 | `make down` | Stop Postgres (data stays in the volume) |
 
-Conventions such as "no ORM", "log with `log/slog`", "errors as JSON" and "no `OFFSET` pagination" are rules, not only docs: `make check` fails when code breaks them.
+The [conventions](docs/conventions.md) (no ORM, `log/slog`, JSON errors, keyset pagination...) are checked, not only written: `make check` fails when code breaks one, and the message links to the rule.
 
 ## Out of scope for v1
 

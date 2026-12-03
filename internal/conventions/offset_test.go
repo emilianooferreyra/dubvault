@@ -19,7 +19,7 @@ func offsetViolations(path, sql string) []string {
 		if sqlOffset.MatchString(sqlLineComment.ReplaceAllString(line, "")) {
 			out = append(out, fmt.Sprintf(
 				"%s:%d: paginate with a keyset (WHERE (value, id) < (@after_value, @after_id)), not OFFSET. "+
-					"Convention: CLAUDE.md (Paginación por cursor, no por offset)", path, i+1))
+					"See docs/conventions.md#pagination", path, i+1))
 		}
 	}
 	return out

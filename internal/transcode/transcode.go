@@ -52,8 +52,8 @@ func (t Transcoder) binary() string {
 	return t.FFmpeg
 }
 
-// Args builds the ffmpeg command line. It differs from the reference command
-// in CLAUDE.md in three ways: rendition folders are named by bitrate (64k/
+// Args builds the ffmpeg command line. Compared with a minimal multi-variant
+// HLS command it changes three things: rendition folders are named by bitrate (64k/
 // instead of 0/), only the first audio stream is mapped (an input with two
 // audio tracks would otherwise produce six renditions), and logs are reduced
 // to errors so stderr stays short enough to quote.
