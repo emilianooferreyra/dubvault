@@ -24,6 +24,7 @@ Conceptos que vienen del video y hay que respetar:
 - Emiliano quiere **entender y controlar todo**: nada de magia, nada de ORM, nada de frameworks opacos. Explicá las decisiones no obvias.
 - Trabajá **por fases** (ver Plan). Al terminar cada fase: que compile, que pasen los tests, y un resumen corto de qué se hizo.
 - Go idiomático: paquetes cortos en minúscula, errores explícitos, `context.Context` en todo lo que toque I/O, `log/slog`.
+  Enforced by: go test · TestPackageNamesAreLowercase (only lowercase package names)
 - Config por variables de entorno. Sin secretos en el repo (`.env.example` sí).
 - Comunicación con Emiliano en español rioplatense. El código y los comentarios, en inglés.
 - **Al cerrar cada fase, recorré el data flow de punta a punta** con un request real (por ejemplo: `POST /me/plays` → transacción → `GREATEST` → `GET /me/library?sort=recent` devuelve el nuevo orden). Fue la mejora principal del feedback de la entrevista: recorriendo el flujo aparecen las piezas que faltan.
