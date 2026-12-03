@@ -1,0 +1,33 @@
+# golangci-lint v2. Each rule here enforces one written convention of
+# CLAUDE.md; its message tells the agent what to do instead.
+# Run: make lint (golangci-lint 2.15+).
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        # Convention: CLAUDE.md "nada de ORM, nada de frameworks opacos" and Stack ("Sin framework").
+        no-orm-or-http-framework:
+          list-mode: lax
+          files: ["$all"]
+          deny:
+            - pkg: github.com/gin-gonic/gin
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+            - pkg: github.com/labstack/echo
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+            - pkg: github.com/gofiber/fiber
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+            - pkg: github.com/go-chi/chi
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+            - pkg: github.com/gorilla/mux
+              desc: "Use net/http with method patterns (\"GET /items/{id}\"). Convention: CLAUDE.md (Stack: HTTP)"
+            - pkg: gorm.io
+              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
+            - pkg: entgo.io
+              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"
+            - pkg: github.com/uptrace/bun
+              desc: "No ORM: write the SQL in db/queries and generate code with sqlc. Convention: CLAUDE.md (Stack)"

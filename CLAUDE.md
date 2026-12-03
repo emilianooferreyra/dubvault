@@ -22,6 +22,7 @@ Conceptos que vienen del video y hay que respetar:
 ## Cómo trabajar en este repo
 
 - Emiliano quiere **entender y controlar todo**: nada de magia, nada de ORM, nada de frameworks opacos. Explicá las decisiones no obvias.
+  Enforced by: golangci-lint · depguard no-orm-or-http-framework (only the ORMs and HTTP frameworks it lists)
 - Trabajá **por fases** (ver Plan). Al terminar cada fase: que compile, que pasen los tests, y un resumen corto de qué se hizo.
 - Go idiomático: paquetes cortos en minúscula, errores explícitos, `context.Context` en todo lo que toque I/O, `log/slog`.
   Enforced by: go test · TestPackageNamesAreLowercase (only lowercase package names)
