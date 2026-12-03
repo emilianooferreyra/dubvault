@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 )
 
@@ -42,6 +43,11 @@ func Decode(cursor string, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
+		return ErrInvalidCursor
+	}
+	// Decode reads only the first JSON value; anything after it (other than
+	// whitespace) makes the cursor invalid.
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return ErrInvalidCursor
 	}
 	return nil

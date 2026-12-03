@@ -27,10 +27,11 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 
 func TestDecodeRejectsGarbage(t *testing.T) {
 	cases := map[string]string{
-		"not base64":   "%%%",
-		"not json":     "bm90LWpzb24",        // "not-json"
-		"space inside": "eyJ4Ijox fQ",        // not valid base64url
-		"extra field":  "eyJ2IjoxLCJ6IjoyfQ", // {"v":1,"z":2}
+		"not base64":    "%%%",
+		"not json":      "bm90LWpzb24",        // "not-json"
+		"space inside":  "eyJ4Ijox fQ",        // not valid base64url
+		"extra field":   "eyJ2IjoxLCJ6IjoyfQ", // {"v":1,"z":2}
+		"trailing data": "eyJ2IjoxfWp1bms",    // {"v":1}junk
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

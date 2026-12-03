@@ -114,6 +114,11 @@ func (s *Service) Library(ctx context.Context, userID uuid.UUID, sort Sort, rawC
 		if err := pagination.Decode(rawCursor, cur); err != nil {
 			return LibraryPage{}, err
 		}
+		// Absent JSON fields decode to zero values, so a zero time or nil ID
+		// means the field was missing: the server never issues those.
+		if cur.Value.IsZero() || cur.ID == uuid.Nil {
+			return LibraryPage{}, pagination.ErrInvalidCursor
+		}
 		// A cursor is only valid for the sort that produced it.
 		validPhase := cur.Phase == "" || (sort == SortRecent && cur.Phase == phaseNever)
 		if cur.Sort != sort || !validPhase {
@@ -238,8 +243,10 @@ func listenedCursor(r libraryRow) *libraryCursor {
 	return &libraryCursor{Value: r.LastListenedAt.UTC(), ID: r.CollectionID}
 }
 
+// Position is a pointer so a missing "v" is told apart from position 0,
+// which is a real position.
 type collectionCursor struct {
-	Position int32 `json:"v"`
+	Position *int32 `json:"v"`
 }
 
 // Collection returns the collection's summary and detail plus one page of
@@ -251,10 +258,10 @@ func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCurso
 		if err := pagination.Decode(rawCursor, &cur); err != nil {
 			return CollectionPage{}, err
 		}
-		if cur.Position < 0 {
+		if cur.Position == nil || *cur.Position < 0 {
 			return CollectionPage{}, pagination.ErrInvalidCursor
 		}
-		after = cur.Position
+		after = *cur.Position
 	}
 
 	col, err := s.store.GetCollection(ctx, id)
@@ -285,7 +292,7 @@ func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCurso
 
 	if len(res) > limit {
 		res = res[:limit]
-		c, err := pagination.Encode(collectionCursor{Position: res[limit-1].Position})
+		c, err := pagination.Encode(collectionCursor{Position: new(res[limit-1].Position)})
 		if err != nil {
 			return CollectionPage{}, err
 		}

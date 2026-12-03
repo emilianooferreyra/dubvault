@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/emilianooferreyra/dubvault/internal/db"
 	"github.com/emilianooferreyra/dubvault/internal/pagination"
@@ -158,6 +159,42 @@ func TestLibraryRejectsCursorFromAnotherSort(t *testing.T) {
 	_, err = svc.Library(context.Background(), uuid.Nil, SortAdded, *page.NextCursor, 2)
 	if !errors.Is(err, pagination.ErrInvalidCursor) {
 		t.Errorf("err = %v, want ErrInvalidCursor", err)
+	}
+}
+
+func TestLibraryRejectsIncompleteCursor(t *testing.T) {
+	svc := NewService(fixture())
+	for _, raw := range []map[string]any{
+		{"s": "recent"},
+		{"s": "recent", "v": "2026-11-20T00:00:00Z"},
+		{"s": "recent", "id": "00000000-0000-0000-0000-00000000000a"},
+	} {
+		c, err := pagination.Encode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Library(context.Background(), uuid.Nil, SortRecent, c, 2); !errors.Is(err, pagination.ErrInvalidCursor) {
+			t.Errorf("cursor %v: err = %v, want ErrInvalidCursor", raw, err)
+		}
+	}
+}
+
+func (f *fakeStore) GetCollection(context.Context, uuid.UUID) (db.GetCollectionRow, error) {
+	return db.GetCollectionRow{}, pgx.ErrNoRows
+}
+
+func TestCollectionCursorRequiresPosition(t *testing.T) {
+	svc := NewService(fixture())
+	missing, _ := pagination.Encode(map[string]any{})
+	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, missing, 2); !errors.Is(err, pagination.ErrInvalidCursor) {
+		t.Errorf("cursor {}: err = %v, want ErrInvalidCursor", err)
+	}
+
+	// Position 0 is a real position: the cursor is valid, so the call reaches
+	// the store (which reports the collection as missing).
+	zero, _ := pagination.Encode(map[string]any{"v": 0})
+	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, zero, 2); !errors.Is(err, ErrNotFound) {
+		t.Errorf("cursor {v:0}: err = %v, want ErrNotFound", err)
 	}
 }
 
