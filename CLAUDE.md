@@ -37,6 +37,7 @@ Conceptos que vienen del video y hay que respetar:
 
 - Go (última estable), un solo módulo.
 - HTTP: `net/http` stdlib con routing por método y path params (Go 1.22+). Sin framework.
+  Enforced by: go test · TestRoutesDeclareMethod (only the HTTP method in literal route patterns)
 - Postgres 18 con `pgx/v5` y **`sqlc`** (SQL escrito a mano, código tipado generado).
 - Migraciones: `goose`.
 - `ffmpeg` para transcodear a HLS.
