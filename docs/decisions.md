@@ -50,3 +50,21 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** `make seed` runs `TRUNCATE users, playable_items, collections CASCADE` and reloads everything in one transaction. The demo user is fixed: `00000000-0000-0000-0000-000000000001`.
 - **Discarded:** an upsert-based seed. It must handle leftovers from previous runs; starting from zero is simpler and deterministic.
 - **Risk:** it also empties `plays`, `episode_progress` and `assets`. After re-seeding, re-run the transcoder (the files on disk stay valid thanks to 005).
+
+## 009 — `sort=recent` with never-listened collections: two queries
+
+- **Chosen:** `sort=recent` walks two groups: listened collections by `last_listened_at DESC`, then never-listened ones (`NULL`) by `added_at DESC`. Each group is its own keyset query backed by its own index (`user_library_recent_idx` and the partial `user_library_never_listened_idx`). The service fills a page from the first group and tops it up from the second. The cursor carries `p: "never"` once it is inside the second group.
+- **Discarded:** a single query with `ORDER BY last_listened_at DESC NULLS LAST, added_at DESC`. The keyset `WHERE` then needs an `OR` across both groups, and no index matches that order, so Postgres sorts the whole library on every page.
+- **Risk:** more code in the service. Covered by a unit test that walks every page size from 1 to 8 and checks for gaps and duplicates.
+
+## 010 — First page uses sentinel values instead of a separate query
+
+- **Chosen:** the first page passes `(9999-12-31, ffffffff-...)` as the "after" pair, so the first and next pages run the same SQL.
+- **Discarded:** a nullable cursor (`$2 IS NULL OR (...) < (...)`). The `OR` can stop Postgres from using the index for the range condition, especially with prepared statements.
+- **Risk:** a row dated after 9999-12-31 would be skipped. Not a real case.
+
+## 011 — Cursors carry their sort; `limit` above 100 is capped
+
+- **Chosen:** library cursors include `s` (the sort) and are rejected with `400 invalid_cursor` if reused with another sort. `limit > 100` is silently capped to 100; `limit < 1` or non-numeric is `400 invalid_limit`. Timestamps in cursors and responses are UTC.
+- **Discarded:** a bare `{v, id}` cursor. Reusing a `recent` cursor with `sort=added` would compare a `last_listened_at` against `added_at` and silently return wrong pages.
+- **Risk:** none relevant.

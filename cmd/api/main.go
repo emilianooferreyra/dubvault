@@ -12,6 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/emilianooferreyra/dubvault/internal/catalog"
+	"github.com/emilianooferreyra/dubvault/internal/db"
+	"github.com/emilianooferreyra/dubvault/internal/platform/auth"
 	"github.com/emilianooferreyra/dubvault/internal/platform/config"
 	"github.com/emilianooferreyra/dubvault/internal/platform/database"
 	"github.com/emilianooferreyra/dubvault/internal/platform/health"
@@ -48,6 +51,9 @@ func run() error {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /healthz", health.Handler(pool, logger))
+
+	queries := db.New(pool)
+	catalog.NewHandler(catalog.NewService(queries), logger).Register(mux, auth.Middleware)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
