@@ -6,4 +6,6 @@ coverage.out
 
 
 .atl
+.agents
 .claude
+skills-lock.json

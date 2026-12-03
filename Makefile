@@ -4,7 +4,7 @@ export
 
 MIGRATIONS_DIR := db/migrations
 
-.PHONY: up down migrate migrate-down migrate-status sqlc seed run test
+.PHONY: up down migrate migrate-down migrate-status sqlc seed run test lint check
 
 up: ## Start Postgres and wait until it is healthy
 	docker compose up -d --wait
@@ -32,3 +32,8 @@ run: ## Run the HTTP API
 
 test:
 	go test ./...
+
+lint: ## Run the convention rules in .golangci.yml (golangci-lint 2.15+)
+	golangci-lint run ./...
+
+check: lint test ## Everything a change must pass before a commit

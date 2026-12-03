@@ -11,6 +11,7 @@ Inspirado en el mock interview "Senior iOS Engineer Mock Interview – Spotify A
 Conceptos que vienen del video y hay que respetar:
 - Library con dos órdenes: `recent` (último escuchado) y `added` (fecha de agregado).
 - **Paginación por cursor**, no por offset, porque la library cambia mientras el usuario scrollea.
+  Enforced by: go test · TestQueriesDoNotUseOffset (only in db/queries)
 - **El sort se hace en el backend.** Ordenar en el cliente sobre una lista paginada rompe el orden.
 - `CollectionSummary` liviano (sin tracks) separado de `CollectionDetail`.
 - `PlayableItem` genérico: `track` (siempre arranca de 0) o `episode` (retoma el progreso).
@@ -21,8 +22,12 @@ Conceptos que vienen del video y hay que respetar:
 ## Cómo trabajar en este repo
 
 - Emiliano quiere **entender y controlar todo**: nada de magia, nada de ORM, nada de frameworks opacos. Explicá las decisiones no obvias.
+  Enforced by: golangci-lint · depguard no-orm-or-http-framework (only the ORMs and HTTP frameworks it lists)
 - Trabajá **por fases** (ver Plan). Al terminar cada fase: que compile, que pasen los tests, y un resumen corto de qué se hizo.
 - Go idiomático: paquetes cortos en minúscula, errores explícitos, `context.Context` en todo lo que toque I/O, `log/slog`.
+  Enforced by: go test · TestPackageNamesAreLowercase (only lowercase package names)
+  Enforced by: golangci-lint · depguard slog-only (only log/slog over the log package)
+  Enforced by: golangci-lint · noctx (only stdlib I/O calls that have a context variant, outside tests)
 - Config por variables de entorno. Sin secretos en el repo (`.env.example` sí).
 - Comunicación con Emiliano en español rioplatense. El código y los comentarios, en inglés.
 - **Al cerrar cada fase, recorré el data flow de punta a punta** con un request real (por ejemplo: `POST /me/plays` → transacción → `GREATEST` → `GET /me/library?sort=recent` devuelve el nuevo orden). Fue la mejora principal del feedback de la entrevista: recorriendo el flujo aparecen las piezas que faltan.
@@ -36,6 +41,7 @@ Conceptos que vienen del video y hay que respetar:
 
 - Go (última estable), un solo módulo.
 - HTTP: `net/http` stdlib con routing por método y path params (Go 1.22+). Sin framework.
+  Enforced by: go test · TestRoutesDeclareMethod (only the HTTP method in literal route patterns)
 - Postgres 18 con `pgx/v5` y **`sqlc`** (SQL escrito a mano, código tipado generado).
 - Migraciones: `goose`.
 - `ffmpeg` para transcodear a HLS.
@@ -122,6 +128,7 @@ Formas de respuesta (alineadas con el diagrama de la entrevista):
 Diferencia deliberada con el diagrama: allá `lastListenAt` estaba en `CollectionSummary`. Acá vive en `LibraryItem`/`user_library`, porque es un dato **por usuario** y no de la colección.
 
 Errores con formato JSON consistente: `{"error": {"code": "...", "message": "..."}}`.
+Enforced by: golangci-lint · forbidigo http.Error (only handlers that answer with http.Error)
 
 ### Paginación keyset
 - Cursor **opaco**: `base64url(json{v: <valor del sort>, id: <uuid>})`.
@@ -169,6 +176,7 @@ ffmpeg -i in.mp3 -vn \
   out/%v/index.m3u8
 ```
 Usá `exec.CommandContext` y capturá stderr para los errores.
+Enforced by: golangci-lint · forbidigo exec.Command
 
 ## Plan para hoy (en fases)
 
