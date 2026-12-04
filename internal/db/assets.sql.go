@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const getAssetManifest = `-- name: GetAssetManifest :one
+SELECT manifest_path FROM assets WHERE item_id = $1
+`
+
+func (q *Queries) GetAssetManifest(ctx context.Context, itemID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getAssetManifest, itemID)
+	var manifest_path string
+	err := row.Scan(&manifest_path)
+	return manifest_path, err
+}
+
 const playableItemExists = `-- name: PlayableItemExists :one
 SELECT EXISTS (SELECT 1 FROM playable_items WHERE id = $1)
 `

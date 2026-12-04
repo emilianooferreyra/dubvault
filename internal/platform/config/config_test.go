@@ -24,6 +24,10 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ShutdownTimeout != 10*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 10s", cfg.ShutdownTimeout)
 	}
+	if cfg.MediaURLTTL != time.Hour || cfg.PublicBaseURL != "http://localhost:8080" || cfg.MediaSecret != "" {
+		t.Errorf("MediaURLTTL = %v, PublicBaseURL = %q, MediaSecret set = %v; want 1h, http://localhost:8080, unset",
+			cfg.MediaURLTTL, cfg.PublicBaseURL, cfg.MediaSecret != "")
+	}
 	if cfg.MediaDir != "./media" || cfg.FFmpegPath != "ffmpeg" {
 		t.Errorf("MediaDir = %q, FFmpegPath = %q; want ./media, ffmpeg", cfg.MediaDir, cfg.FFmpegPath)
 	}
@@ -37,12 +41,16 @@ func TestLoadOverrides(t *testing.T) {
 		"SHUTDOWN_TIMEOUT": "3s",
 		"MEDIA_DIR":        "/srv/media",
 		"FFMPEG_PATH":      "/opt/bin/ffmpeg",
+		"MEDIA_SECRET":     "s3cret",
+		"MEDIA_URL_TTL":    "15m",
+		"PUBLIC_BASE_URL":  "https://api.example.com",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second ||
-		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" {
+		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" ||
+		cfg.MediaSecret != "s3cret" || cfg.MediaURLTTL != 15*time.Minute || cfg.PublicBaseURL != "https://api.example.com" {
 		t.Errorf("overrides not applied: %+v", cfg)
 	}
 }
@@ -53,6 +61,8 @@ func TestLoadErrors(t *testing.T) {
 		"invalid LOG_LEVEL":         {"DATABASE_URL": "postgres://x", "LOG_LEVEL": "loud"},
 		"invalid SHUTDOWN_TIMEOUT":  {"DATABASE_URL": "postgres://x", "SHUTDOWN_TIMEOUT": "soon"},
 		"negative SHUTDOWN_TIMEOUT": {"DATABASE_URL": "postgres://x", "SHUTDOWN_TIMEOUT": "-1s"},
+		"invalid MEDIA_URL_TTL":     {"DATABASE_URL": "postgres://x", "MEDIA_URL_TTL": "later"},
+		"zero MEDIA_URL_TTL":        {"DATABASE_URL": "postgres://x", "MEDIA_URL_TTL": "0s"},
 	}
 	for name, vars := range cases {
 		t.Run(name, func(t *testing.T) {

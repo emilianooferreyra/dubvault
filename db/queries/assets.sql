@@ -9,3 +9,6 @@ ON CONFLICT (item_id) DO UPDATE
 SET manifest_path = EXCLUDED.manifest_path,
     renditions    = EXCLUDED.renditions,
     created_at    = now();
+
+-- name: GetAssetManifest :one
+SELECT manifest_path FROM assets WHERE item_id = @item_id;

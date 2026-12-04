@@ -32,6 +32,7 @@ Conceptos que vienen del video y hay que respetar:
 - Comunicación con Emiliano en español rioplatense. El código y los comentarios, en inglés.
 - **Al cerrar cada fase, recorré el data flow de punta a punta** con un request real (por ejemplo: `POST /me/plays` → transacción → `GREATEST` → `GET /me/library?sort=recent` devuelve el nuevo orden). Fue la mejora principal del feedback de la entrevista: recorriendo el flujo aparecen las piezas que faltan.
 - Cada decisión con trade-off va como entrada corta en `docs/decisions.md` (qué se eligió, qué alternativa se descartó y por qué, qué puede fallar). Ejemplos: token en el path vs en la query, Go sirviendo media vs CDN, escritura directa vs cola.
+- **Backlog en `docs/roadmap.md`.** Al arrancar y al cerrar cada fase, revisalo: si lo que se hizo toca alguna entrada, mencionala (o resolvela y sacala en el mismo PR). Lo nuevo que se acuerde y no se haga ahora va ahí, no solo en memoria.
 
 ## Referencia visual
 
