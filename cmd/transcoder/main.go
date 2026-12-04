@@ -69,7 +69,7 @@ func run() error {
 	defer pool.Close()
 
 	tc := transcode.Transcoder{FFmpeg: cfg.FFmpegPath, FFprobe: cfg.FFprobePath}
-	if opts.item != uuid.Nil {
+	if opts.attach {
 		return attach(ctx, db.New(pool), tc, cfg.MediaDir, opts)
 	}
 	return importNew(ctx, pool, tc, cfg.MediaDir, opts)
@@ -139,17 +139,15 @@ func importNew(ctx context.Context, pool txBeginnerQuerier, tc transcode.Transco
 	}
 	position, err := saveNewItem(ctx, pool, item, asset, opts.collection)
 	if err != nil {
-		// ctx may be the reason the save failed, so the cleanup gets its own.
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
 		folder := filepath.Join(mediaDir, item.ID.String())
-		removed, cleanupErr := discardPackage(cleanupCtx, db.New(pool), mediaDir, item.ID)
+		removed, cleanupErr := discardAfterFailedSave(err, mediaDir, item.ID)
 		switch {
 		case cleanupErr != nil:
-			slog.Warn("could not clean up after the failed save; check the item and its folder by hand",
+			slog.Warn("could not remove the folder of the failed import; delete it by hand",
 				"item_id", item.ID, "folder", folder, "err", cleanupErr)
 		case !removed:
-			slog.Warn("the save reported an error but the item is in the database; its folder was kept",
+			slog.Warn("the commit failed, so the import may be saved; its folder was kept. "+
+				"If the item is not in the database, delete the folder by hand",
 				"item_id", item.ID, "folder", folder)
 		}
 		return err

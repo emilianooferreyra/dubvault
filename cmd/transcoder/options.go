@@ -14,9 +14,11 @@ import (
 	"github.com/emilianooferreyra/dubvault/internal/transcode"
 )
 
-// options are the parsed command-line flags. A zero item means "create a new
-// item from the file"; otherwise the audio is attached to that existing item.
+// options are the parsed command-line flags. With attach set (-item given),
+// the audio goes to that existing item; otherwise a new item is created from
+// the file.
 type options struct {
+	attach     bool
 	item       uuid.UUID
 	in         string
 	title      string
@@ -70,7 +72,7 @@ func parseFlags(args []string) (options, error) {
 			return options{}, fmt.Errorf("-item attaches audio to an existing item; %s only apply when creating one",
 				strings.Join(set, ", "))
 		}
-		opts.item = id
+		opts.attach, opts.item = true, id
 		return opts, nil
 	}
 

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -101,36 +103,69 @@ func TestSaveNewItemMissingCollectionSavesNothing(t *testing.T) {
 	}
 }
 
-// After a failed save the HLS folder goes only if the item is really not in
-// the database: a commit error can hide a commit that went through.
-func TestDiscardPackageKeepsAudioOfSavedItems(t *testing.T) {
+// failingCommit is a real transaction whose Commit reports an error after it
+// rolls back, like a connection that drops while the commit is in flight.
+type failingCommit struct {
+	pgx.Tx
+}
+
+func (f failingCommit) Commit(ctx context.Context) error {
+	_ = f.Tx.Rollback(ctx)
+	return errors.New("conn closed")
+}
+
+type failingCommitPool struct {
+	txBeginner
+}
+
+func (p failingCommitPool) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := p.txBeginner.Begin(ctx)
+	return failingCommit{tx}, err
+}
+
+// A commit error leaves the outcome unknown; any earlier error means the
+// transaction was rolled back.
+func TestSaveNewItemReportsAnUnknownCommit(t *testing.T) {
 	pool := dbtest.New(t)
 	ctx := t.Context()
-	q := db.New(pool)
-	mediaDir := t.TempDir()
+	item := db.CreatePlayableItemParams{ID: uuid.New(), Kind: "track", Title: "T", Artist: "A", DurationMs: 1000}
+	asset := db.UpsertAssetParams{ItemID: item.ID, ManifestPath: "m", Renditions: []byte("[]")}
 
-	saved := db.CreatePlayableItemParams{ID: uuid.New(), Kind: "track", Title: "T", Artist: "A", DurationMs: 1000}
-	if err := q.CreatePlayableItem(ctx, saved); err != nil {
-		t.Fatal(err)
+	_, err := saveNewItem(ctx, failingCommitPool{pool}, item, asset, nil)
+	if !errors.Is(err, errCommitUnknown) {
+		t.Errorf("commit failure: err = %v, want errCommitUnknown", err)
 	}
-	unsaved := uuid.New()
-	for _, id := range []uuid.UUID{saved.ID, unsaved} {
+
+	missing := uuid.New()
+	item.ID = uuid.New()
+	asset.ItemID = item.ID
+	_, err = saveNewItem(ctx, pool, item, asset, &missing)
+	if err == nil || errors.Is(err, errCommitUnknown) {
+		t.Errorf("missing collection: err = %v, want a plain error", err)
+	}
+}
+
+func TestDiscardAfterFailedSave(t *testing.T) {
+	mediaDir := t.TempDir()
+	kept, removed := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{kept, removed} {
 		if err := os.MkdirAll(filepath.Join(mediaDir, id.String()), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	if removed, err := discardPackage(ctx, q, mediaDir, saved.ID); err != nil || removed {
-		t.Errorf("saved item: removed = %v, err = %v; want the folder kept", removed, err)
+	// The commit may still go through, and then the folder is the item's audio.
+	if gone, err := discardAfterFailedSave(fmt.Errorf("save: %w", errCommitUnknown), mediaDir, kept); err != nil || gone {
+		t.Errorf("unknown commit: removed = %v, err = %v; want the folder kept", gone, err)
 	}
-	if _, err := os.Stat(filepath.Join(mediaDir, saved.ID.String())); err != nil {
-		t.Errorf("saved item folder: %v", err)
+	if _, err := os.Stat(filepath.Join(mediaDir, kept.String())); err != nil {
+		t.Errorf("kept folder: %v", err)
 	}
 
-	if removed, err := discardPackage(ctx, q, mediaDir, unsaved); err != nil || !removed {
-		t.Errorf("unsaved item: removed = %v, err = %v; want the folder removed", removed, err)
+	if gone, err := discardAfterFailedSave(errors.New("create item: boom"), mediaDir, removed); err != nil || !gone {
+		t.Errorf("rolled back: removed = %v, err = %v; want the folder removed", gone, err)
 	}
-	if _, err := os.Stat(filepath.Join(mediaDir, unsaved.String())); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("unsaved item folder still there: %v", err)
+	if _, err := os.Stat(filepath.Join(mediaDir, removed.String())); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("removed folder still there: %v", err)
 	}
 }
