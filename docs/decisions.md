@@ -128,3 +128,9 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** `internal/platform/dbtest` creates a schema per test in `TEST_DATABASE_URL` (the Makefile defaults it to `DATABASE_URL`), applies the `-- +goose Up` part of every migration, and drops the schema at the end. Tests never touch the dev tables and can run in parallel.
 - **Discarded:** a separate test database (one more thing to create and migrate) and truncating the dev tables (it would wipe the seed).
 - **Risk:** without `TEST_DATABASE_URL` the integration tests are skipped, and CI does not set it yet: phase 7 adds Postgres to CI.
+
+## 022 — Deep starts in a collection use from_position, not OFFSET
+
+- **Chosen:** `GET /collections/{id}?from_position=N` starts the first page at the first item whose `position` is at least `N` (`WHERE position > N-1`, the same keyset query as every page). Each item in a collection page now carries its `position`, so the client knows what to pass. Later pages use `next_cursor`; sending both is a `400 cursor_with_from_position`, and a value that is not plain digits is a `400 invalid_from_position`.
+- **Discarded:** an index (`OFFSET N`): positions can have gaps, and `OFFSET` reads and drops every earlier row (the convention tests forbid it). Also discarded: letting the client build a cursor from a position: cursors are opaque.
+- **Risk:** `position` is a sort key, not an index: with gaps, the 150th item is not at position 150. A deep link must store the item's `position`, not its row number.

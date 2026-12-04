@@ -112,7 +112,7 @@ Auth en la v1: **placeholder**. Un middleware lee `X-User-ID` (uuid) y lo pone e
 | Método | Path | Qué hace |
 |---|---|---|
 | GET | `/me/library?sort=recent\|added&cursor=&limit=` | Library paginada: `{items: LibraryItem[], next_cursor}` |
-| GET | `/collections/{id}?cursor=&limit=` | `{summary, detail, items: PlayableItem[], next_cursor}` |
+| GET | `/collections/{id}?cursor=&limit=&from_position=` | `{summary, detail, items: PlayableItem[], next_cursor}`. `from_position` arranca la primera página en esa posición |
 | GET | `/items/{id}` | Metadata del ítem (para deep links). Si es episode, incluye `progress_ms` |
 | GET | `/items/{id}/stream` | `{type: "hls", manifest_url, expires_at}` |
 | GET | `/media/{token}/{exp}/{item_id}/...` | Sirve el manifest y los segmentos si el token es válido |
@@ -124,7 +124,7 @@ Formas de respuesta (alineadas con el diagrama de la entrevista):
 - `LibraryItem = {collection: CollectionSummary, added_at, last_listened_at}`
 - `CollectionSummary = {id, type, title, item_count, artwork_url}`. Liviano, sin tracks. Se reusa en library y en detalle.
 - `CollectionDetail = {description, notes}`. Metadata extra solo para la pantalla de detalle.
-- `PlayableItem = {id, kind: "track"|"episode", title, artist, duration_ms, progress_ms?}`
+- `PlayableItem = {id, kind: "track"|"episode", title, artist, duration_ms, progress_ms?, position?}` (`position` solo en las páginas de una colección)
 
 Diferencia deliberada con el diagrama: allá `lastListenAt` estaba en `CollectionSummary`. Acá vive en `LibraryItem`/`user_library`, porque es un dato **por usuario** y no de la colección.
 

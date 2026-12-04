@@ -216,7 +216,7 @@ func TestCollectionPagesItemsInPositionOrder(t *testing.T) {
 	var got []uuid.UUID
 	cursor := ""
 	for {
-		page, err := svc.Collection(ctx, user, coll, cursor, 3)
+		page, err := svc.Collection(ctx, user, coll, cursor, nil, 3)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -236,5 +236,59 @@ func TestCollectionPagesItemsInPositionOrder(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("items\n got: %v\nwant: %v", got, want)
+	}
+}
+
+// from_position starts the first page at the first item whose position is
+// at least the given one (positions may have gaps), and the next pages
+// continue with next_cursor as usual.
+func TestCollectionStartsFromPosition(t *testing.T) {
+	pool := dbtest.New(t)
+	q := db.New(pool)
+	ctx := context.Background()
+	user, coll := uuid.New(), uuid.New()
+	if err := q.CreateUser(ctx, user); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.CreateCollection(ctx, db.CreateCollectionParams{ID: coll, Type: "playlist", Title: "P"}); err != nil {
+		t.Fatal(err)
+	}
+	for pos := range 6 {
+		id := uuid.New()
+		if err := q.CreatePlayableItem(ctx, db.CreatePlayableItemParams{ID: id, Kind: "track", Title: fmt.Sprint(pos), Artist: "A", DurationMs: 60_000}); err != nil {
+			t.Fatal(err)
+		}
+		// Positions 0, 10, 20, 30, 40, 50.
+		if err := q.AddCollectionItem(ctx, db.AddCollectionItemParams{CollectionID: coll, ItemID: id, Position: int32(pos * 10), AddedAt: libBase}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	svc := NewService(q)
+	var got []int32
+	first := true
+	cursor := ""
+	for {
+		var from *int32
+		if first {
+			from = new(int32(15)) // between 10 and 20: starts at 20
+		}
+		page, err := svc.Collection(ctx, user, coll, cursor, from, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range page.Items {
+			if it.Position == nil {
+				t.Fatalf("item %s has no position", it.ID)
+			}
+			got = append(got, *it.Position)
+		}
+		if page.NextCursor == nil {
+			break
+		}
+		first, cursor = false, *page.NextCursor
+	}
+	if want := []int32{20, 30, 40, 50}; !slices.Equal(got, want) {
+		t.Fatalf("positions = %v, want %v", got, want)
 	}
 }

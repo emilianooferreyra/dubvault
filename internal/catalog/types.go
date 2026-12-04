@@ -31,7 +31,9 @@ type LibraryItem struct {
 }
 
 // PlayableItem is a track (always starts at 0) or an episode (resumes from
-// progress_ms, present only when the user has progress for it).
+// progress_ms, present only when the user has progress for it). Position is
+// its place in a collection, present only in collection pages; it is what
+// from_position takes, and it can have gaps.
 type PlayableItem struct {
 	ID         uuid.UUID `json:"id"`
 	Kind       string    `json:"kind"`
@@ -39,6 +41,7 @@ type PlayableItem struct {
 	Artist     string    `json:"artist"`
 	DurationMs int32     `json:"duration_ms"`
 	ProgressMs *int32    `json:"progress_ms,omitempty"`
+	Position   *int32    `json:"position,omitempty"`
 }
 
 type LibraryPage struct {
