@@ -164,7 +164,7 @@ The [conventions](docs/conventions.md) (no ORM, `log/slog`, JSON errors, keyset 
 
 ## Status
 
-All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (collection subtitle, CORS for the web client...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
+All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (offline downloads, CORS for the web client...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
 
 ## Out of scope for v1
 

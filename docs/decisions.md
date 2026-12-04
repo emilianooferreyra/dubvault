@@ -141,3 +141,9 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Discarded:** creating the item first and transcoding after: a failed or cancelled ffmpeg run would leave an item with no audio in the catalog. Also discarded: typing the duration by hand, which drifts from the audio.
 - **Discarded:** checking whether the item exists after a failed `COMMIT` to decide the cleanup: a commit still in flight is not visible yet, so the check could delete the audio of an item that is saved a moment later.
 - **Risk:** a crash between ffmpeg and the commit, a failed `COMMIT` that did roll back, or a failed cleanup (all logged with the folder path) leaves an HLS folder that no row points at. It is harmless (nothing serves it) and the next run with a new ID does not reuse it.
+
+## 024 — Collection subtitle: two nullable columns, the date as YYYY-MM-DD
+
+- **Chosen:** `collections.artist` (albums and podcasts) and `collections.release_date` (albums), both nullable because playlists have neither. `CollectionSummary` carries them on both screens, so the client builds "Album - Nirvana" or "Album - 26 Sep 1991" itself. `release_date` is a `date` and goes out as `"1991-09-26"`, never as a timestamp, so no time zone can move it to the day before. A `CHECK` refuses `infinity`, which pgx cannot scan.
+- **Discarded:** a preformatted `subtitle` string: the two screens show different parts, and the format belongs to the client's locale. Also discarded: taking the artist from the tracks, which can have several.
+- **Risk:** nothing forces a playlist to keep them empty. Only the seed and SQL write collections today; a `CHECK` is the next step if an API starts editing them.

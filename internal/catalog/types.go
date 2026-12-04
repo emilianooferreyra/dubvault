@@ -7,13 +7,17 @@ import (
 )
 
 // CollectionSummary is the light shape shared by the library and the detail
-// screen. It never carries tracks.
+// screen. It never carries tracks. Artist and ReleaseDate (YYYY-MM-DD) build
+// the subtitle ("Album - Nirvana", "Album - 26 Sep 1991"); they are null for
+// playlists, and podcasts have an artist but no release date.
 type CollectionSummary struct {
-	ID         uuid.UUID `json:"id"`
-	Type       string    `json:"type"`
-	Title      string    `json:"title"`
-	ItemCount  int32     `json:"item_count"`
-	ArtworkURL *string   `json:"artwork_url"`
+	ID          uuid.UUID `json:"id"`
+	Type        string    `json:"type"`
+	Title       string    `json:"title"`
+	ItemCount   int32     `json:"item_count"`
+	ArtworkURL  *string   `json:"artwork_url"`
+	Artist      *string   `json:"artist"`
+	ReleaseDate *string   `json:"release_date"`
 }
 
 // CollectionDetail is extra metadata only the detail screen needs.
