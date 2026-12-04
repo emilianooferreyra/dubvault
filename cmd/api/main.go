@@ -20,6 +20,7 @@ import (
 	"github.com/emilianooferreyra/dubvault/internal/platform/health"
 	"github.com/emilianooferreyra/dubvault/internal/platform/httpx"
 	"github.com/emilianooferreyra/dubvault/internal/playback"
+	"github.com/emilianooferreyra/dubvault/internal/plays"
 )
 
 func main() {
@@ -62,6 +63,8 @@ func run() error {
 	queries := db.New(pool)
 	catalog.NewHandler(catalog.NewService(queries), logger).Register(mux, auth.Middleware)
 	playback.NewHandler(playback.NewService(queries, signer, cfg.PublicBaseURL), signer, cfg.MediaDir, logger).
+		Register(mux, auth.Middleware)
+	plays.NewHandler(plays.NewDBRecorder(pool), plays.NewProgressService(queries), logger).
 		Register(mux, auth.Middleware)
 
 	srv := &http.Server{
