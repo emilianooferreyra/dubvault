@@ -82,6 +82,8 @@ type collectionSpec struct {
 	description    string
 	notes          string
 	owner          *uuid.UUID
+	artist         *string    // albums and podcasts
+	releaseDate    *time.Time // albums
 	items          []uuid.UUID
 	addedAt        time.Time
 	lastListenedAt *time.Time
@@ -127,6 +129,7 @@ func seed(ctx context.Context, q *db.Queries) error {
 		{
 			key: "dubplate-sessions", kind: "album", title: "Dubplate Sessions",
 			description: "Debut album by Kora Vale.", notes: "Recorded live to tape.",
+			artist: new("Kora Vale"), releaseDate: new(time.Date(2024, time.March, 15, 0, 0, 0, 0, time.UTC)),
 			items: albumA, addedAt: base, lastListenedAt: new(base.AddDate(0, 0, 20)),
 		},
 		{
@@ -137,11 +140,14 @@ func seed(ctx context.Context, q *db.Queries) error {
 		{
 			key: "sound-system-stories", kind: "podcast", title: "Sound System Stories",
 			description: "Conversations about the people behind the speakers.",
+			artist:      new("Mara Quist"),
 			items:       episodes, addedAt: base.AddDate(0, 0, 5),
 		},
 		{
 			key: "basement-echoes", kind: "album", title: "Basement Echoes",
 			description: "Second album by The Low End Society.",
+			artist:      new("The Low End Society"),
+			releaseDate: new(time.Date(2025, time.October, 3, 0, 0, 0, 0, time.UTC)),
 			items:       albumB, addedAt: base.AddDate(0, 0, 10),
 		},
 	}
@@ -227,6 +233,8 @@ func createCollection(ctx context.Context, q *db.Queries, c collectionSpec) erro
 		Notes:       c.notes,
 		ArtworkURL:  &artwork,
 		OwnerID:     c.owner,
+		Artist:      c.artist,
+		ReleaseDate: c.releaseDate,
 	})
 	if err != nil {
 		return fmt.Errorf("create collection %s: %w", c.key, err)

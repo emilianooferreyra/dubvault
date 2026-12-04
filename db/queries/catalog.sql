@@ -4,7 +4,7 @@
 
 -- name: ListLibraryListened :many
 SELECT ul.collection_id, ul.added_at, ul.last_listened_at,
-       c.type, c.title, c.item_count, c.artwork_url
+       c.type, c.title, c.item_count, c.artwork_url, c.artist, c.release_date
 FROM user_library ul
 JOIN collections c ON c.id = ul.collection_id
 WHERE ul.user_id = @user_id
@@ -15,7 +15,7 @@ LIMIT @lim;
 
 -- name: ListLibraryNeverListened :many
 SELECT ul.collection_id, ul.added_at, ul.last_listened_at,
-       c.type, c.title, c.item_count, c.artwork_url
+       c.type, c.title, c.item_count, c.artwork_url, c.artist, c.release_date
 FROM user_library ul
 JOIN collections c ON c.id = ul.collection_id
 WHERE ul.user_id = @user_id
@@ -26,7 +26,7 @@ LIMIT @lim;
 
 -- name: ListLibraryByAdded :many
 SELECT ul.collection_id, ul.added_at, ul.last_listened_at,
-       c.type, c.title, c.item_count, c.artwork_url
+       c.type, c.title, c.item_count, c.artwork_url, c.artist, c.release_date
 FROM user_library ul
 JOIN collections c ON c.id = ul.collection_id
 WHERE ul.user_id = @user_id
@@ -35,7 +35,7 @@ ORDER BY ul.added_at DESC, ul.collection_id DESC
 LIMIT @lim;
 
 -- name: GetCollection :one
-SELECT id, type, title, description, notes, artwork_url, item_count
+SELECT id, type, title, description, notes, artwork_url, item_count, artist, release_date
 FROM collections
 WHERE id = @id;
 
