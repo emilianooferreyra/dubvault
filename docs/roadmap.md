@@ -34,6 +34,24 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 | Web, Safari | native HLS in `<audio>` | |
 | Web, Chrome and Firefox | not confirmed natively | `hls.js` |
 
+## Transcoder Docker image (pinned ffmpeg)
+
+**Today**: CI installs ffmpeg with `apt-get` on every run, and each machine has whatever ffmpeg version it has. A slow package mirror once held CI for minutes.
+
+**Goal**: one image, built from a `Dockerfile` in this repository, with fixed ffmpeg and ffprobe versions and the transcoder binary. Published to GitHub Container Registry and used the same way in three places: locally, as the CI job container (no install per run), and by production workers.
+
+- Rebuild and publish only when the `Dockerfile` changes.
+- Needs no cloud account: GitHub Container Registry is enough.
+
+## Transcoding as a service (cloud)
+
+**Today**: `cmd/transcoder` is a CLI run by hand, and media is served from local disk by Go.
+
+**Goal**: upload → object storage → queue event → workers running the transcoder image → HLS to storage → CDN with signed URLs. Workers scale with the amount of incoming audio; the API never runs ffmpeg.
+
+- Open decision: the provider (AWS S3 + CloudFront, Google Cloud Storage + Cloud CDN, or Cloudflare R2 + its CDN). Compare free tiers, egress costs and signed URL support before choosing; some free tiers still ask for a payment method.
+- Depends on the image above, and on real uploads (out of scope for v1).
+
 ## Pre-commit hook
 
 Run the convention rules on changed files before each commit (`golangci-lint run --new-from-rev=HEAD` and `go test ./internal/conventions`). CI already runs the full `make check`; this only gives earlier feedback.
