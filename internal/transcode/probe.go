@@ -35,7 +35,7 @@ func (t Transcoder) Probe(ctx context.Context, in string) (Metadata, error) {
 	cmd := exec.CommandContext(ctx, t.probeBinary(),
 		"-v", "error", "-select_streams", "a:0",
 		"-show_entries", "format=duration:format_tags:stream_tags",
-		"-of", "json", in)
+		"-of", "json", "--", in) // "--": a file named "-x.mp3" is not an option
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

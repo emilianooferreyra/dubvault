@@ -14,6 +14,11 @@ import (
 	"github.com/emilianooferreyra/dubvault/internal/db"
 )
 
+// errCommitUnknown marks a failed COMMIT: the connection can drop after the
+// server committed, so the import may be saved. Any earlier error means the
+// transaction was rolled back.
+var errCommitUnknown = errors.New("commit outcome unknown")
+
 // txBeginner is satisfied by *pgxpool.Pool.
 type txBeginner interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
@@ -65,21 +70,18 @@ func saveNewItem(ctx context.Context, pool txBeginner, item db.CreatePlayableIte
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("commit: %w", err)
+		return nil, fmt.Errorf("commit: %w: %w", errCommitUnknown, err)
 	}
 	return position, nil
 }
 
-// discardPackage removes the HLS folder of an import whose save failed, unless
-// the item is in the database after all: a commit error can hide a commit that
-// went through, and then the folder is the item's audio. It reports whether
-// the folder was removed.
-func discardPackage(ctx context.Context, q *db.Queries, mediaDir string, itemID uuid.UUID) (bool, error) {
-	saved, err := q.PlayableItemExists(ctx, itemID)
-	if err != nil {
-		return false, fmt.Errorf("check item after failed save: %w", err)
-	}
-	if saved {
+// discardAfterFailedSave removes the HLS folder of an import whose save
+// failed, but only when the transaction surely rolled back. After a failed
+// commit the item may be saved (or still being saved), so the folder stays:
+// an orphan folder is harmless, an item without its audio is not. It reports
+// whether the folder was removed.
+func discardAfterFailedSave(saveErr error, mediaDir string, itemID uuid.UUID) (bool, error) {
+	if errors.Is(saveErr, errCommitUnknown) {
 		return false, nil
 	}
 	if err := os.RemoveAll(filepath.Join(mediaDir, itemID.String())); err != nil {

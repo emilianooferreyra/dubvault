@@ -137,9 +137,10 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 
 ## 023 — Imported songs: the item is created after ffmpeg, in one transaction
 
-- **Chosen:** without `-item`, the transcoder reads duration, title and artist with ffprobe (flags override the tags), makes the item ID in Go (UUID v7, like the column default) because the HLS folder is named after it, transcodes, and only then creates the item, its asset and its collection entry in one transaction. A new collection entry goes after the last `position`, with the collection row locked so two imports cannot take the same one. If the save fails, the HLS folder is removed only when the item is really not in the database: a commit error can hide a commit that went through.
+- **Chosen:** without `-item`, the transcoder reads duration, title and artist with ffprobe (flags override the tags), makes the item ID in Go (UUID v7, like the column default) because the HLS folder is named after it, transcodes, and only then creates the item, its asset and its collection entry in one transaction. A new collection entry goes after the last `position`, with the collection row locked so two imports cannot take the same one. If the save fails before `COMMIT`, the transaction rolled back and the HLS folder is removed. If `COMMIT` itself fails, the outcome is unknown (the server may have committed, or may still be committing), so the folder is kept and logged.
 - **Discarded:** creating the item first and transcoding after: a failed or cancelled ffmpeg run would leave an item with no audio in the catalog. Also discarded: typing the duration by hand, which drifts from the audio.
-- **Risk:** a crash between ffmpeg and the commit, or a failed cleanup (logged with the folder path), leaves an HLS folder that no row points at. It is harmless (nothing serves it) and the next run with a new ID does not reuse it.
+- **Discarded:** checking whether the item exists after a failed `COMMIT` to decide the cleanup: a commit still in flight is not visible yet, so the check could delete the audio of an item that is saved a moment later.
+- **Risk:** a crash between ffmpeg and the commit, a failed `COMMIT` that did roll back, or a failed cleanup (all logged with the folder path) leaves an HLS folder that no row points at. It is harmless (nothing serves it) and the next run with a new ID does not reuse it.
 
 ## 024 — Collection subtitle: two nullable columns, the date as YYYY-MM-DD
 

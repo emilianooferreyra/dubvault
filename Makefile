@@ -30,13 +30,15 @@ sqlc: ## Generate typed Go code from db/queries
 seed: ## Wipe the database and load demo data
 	go run ./cmd/seed
 
+# Values reach the shell as exported variables ("$$IN"), not pasted into the
+# command, so quotes and spaces in a title arrive as they are.
 transcode: ## Transcode audio to HLS: make transcode ITEM=<uuid> IN=<file.mp3>
-	go run ./cmd/transcoder -item "$(ITEM)" -in "$(IN)"
+	go run ./cmd/transcoder -item "$$ITEM" -in "$$IN"
 
 import: ## Import a song as a new item: make import IN=<file> [TITLE=] [ARTIST=] [KIND=episode] [COLLECTION=<uuid>]
-	go run ./cmd/transcoder -in "$(IN)" \
-		$(if $(TITLE),-title "$(TITLE)") $(if $(ARTIST),-artist "$(ARTIST)") \
-		$(if $(KIND),-kind "$(KIND)") $(if $(COLLECTION),-collection "$(COLLECTION)")
+	go run ./cmd/transcoder -in "$$IN" \
+		$${TITLE:+-title "$$TITLE"} $${ARTIST:+-artist "$$ARTIST"} \
+		$${KIND:+-kind "$$KIND"} $${COLLECTION:+-collection "$$COLLECTION"}
 
 run: ## Run the HTTP API
 	go run ./cmd/api
