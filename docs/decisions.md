@@ -104,3 +104,27 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** `/stream` returns `{PUBLIC_BASE_URL}/media/...` (default `http://localhost:8080`). A mobile player needs a full URL.
 - **Discarded:** building it from the request's `Host` header: behind a proxy it is the internal host, and a client can send any value.
 - **Risk:** a wrong `PUBLIC_BASE_URL` produces URLs the client cannot reach. On a phone, `localhost` is the phone itself: point it to the machine's LAN IP when testing on a device.
+
+## 018 — A play batch is one transaction; unknown items are rejected, not fatal
+
+- **Chosen:** `POST /me/plays` writes the whole batch (up to 500 events) in one transaction. Each event is `INSERT ... ON CONFLICT (event_id) DO NOTHING`: 0 rows means a duplicate from a retry. Only a newly accepted event with a `collection_id` updates `user_library.last_listened_at`, with `GREATEST`, and only for the collection it was played from. Items are looked up once per batch: an event for an item that no longer exists counts as `rejected`, and a deleted collection is stored as `NULL`. The handler depends on a `Recorder` interface, so the direct write can become a queue producer.
+- **Discarded:** failing the batch on a foreign key error. An offline client would retry a batch that can never succeed, forever. Also discarded for now: one `INSERT ... SELECT FROM unnest(...)` for the whole batch. Faster, but harder to read; at 500 events the per-row loop is fast enough.
+- **Risk:** the response adds `rejected` to the planned `{accepted, duplicates}`. A client that ignores it still works.
+
+## 019 — Client timestamps may be at most 5 minutes in the future
+
+- **Chosen:** `played_at` and `updated_at` come from the client (offline plays happened earlier than they arrive). They are accepted however old, but rejected if more than `MaxClockSkew` (5 min) ahead of the server.
+- **Discarded:** trusting any timestamp. With `GREATEST` and last-write-wins, one wrong clock in 2030 would pin a collection at the top of the library, and freeze an episode's progress, until 2030.
+- **Risk:** a phone with its clock set ahead by more than 5 minutes gets 400s until it fixes the clock.
+
+## 020 — Episode progress: last write wins, the response is the stored value
+
+- **Chosen:** `INSERT ... ON CONFLICT DO UPDATE ... WHERE stored.updated_at < new.updated_at`. Equal timestamps keep the stored row. The response is what is stored after the write, so a device that sends a stale position learns the newer one from another device. `position_ms` must be within `0..duration_ms`; tracks have no progress (they always start at 0).
+- **Discarded:** the server's arrival time as the version: an offline phone syncing later would overwrite a newer position.
+- **Risk:** it relies on client clocks; bounded by decision 019.
+
+## 021 — Integration tests run in a throwaway schema
+
+- **Chosen:** `internal/platform/dbtest` creates a schema per test in `TEST_DATABASE_URL` (the Makefile defaults it to `DATABASE_URL`), applies the `-- +goose Up` part of every migration, and drops the schema at the end. Tests never touch the dev tables and can run in parallel.
+- **Discarded:** a separate test database (one more thing to create and migrate) and truncating the dev tables (it would wipe the seed).
+- **Risk:** without `TEST_DATABASE_URL` the integration tests are skipped, and CI does not set it yet: phase 7 adds Postgres to CI.

@@ -2,6 +2,9 @@
 -include .env
 export
 
+# Integration tests create a throwaway schema in this database (internal/platform/dbtest).
+TEST_DATABASE_URL ?= $(DATABASE_URL)
+
 MIGRATIONS_DIR := db/migrations
 
 .PHONY: up down migrate migrate-down migrate-status sqlc seed transcode run test lint check

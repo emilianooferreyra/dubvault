@@ -19,3 +19,14 @@ func (q *Queries) CreateUser(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, createUser, id)
 	return err
 }
+
+const userExists = `-- name: UserExists :one
+SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)
+`
+
+func (q *Queries) UserExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, userExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
