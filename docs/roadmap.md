@@ -56,7 +56,7 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 1. App       → asks to upload → API (Go) returns a signed upload URL for R2
 2. App       → uploads the file straight to R2 (it never goes through the API)
 3. R2        → "new object" event → Queue
-4. Queue     → starts a Container from the transcoder image (ffmpeg + ffprobe)
+4. Queue     → consumer Worker → starts a Container from the transcoder image (ffmpeg + ffprobe)
 5. Container → reads title, artist and duration with ffprobe, writes the HLS package to R2
 6. Container → tells the API → item and assets rows created in Postgres
 7. App       → plays through the usual signed URL; a Worker validates it and reads from R2
@@ -66,7 +66,7 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 |---|---|---|
 | Audio storage and delivery | R2 | 10 GB/month free, free egress |
 | Signed URL validation | Worker (a port of `internal/playback/signer.go`) | Free plan |
-| "New audio" events | Queues | Free plan: 10,000 operations/day, 24 h retention |
+| "New audio" events | Queues, read by a consumer Worker | Free plan: 10,000 operations/day, 24 h retention |
 | ffmpeg workers | Containers running the transcoder image | Workers Paid plan, USD 5/month with included usage. The one piece Cloudflare cannot run for free |
 | API in Go | Containers (same plan) or another host | Decide when the API goes online |
 | Postgres | Neon or Supabase, connected directly or through Hyperdrive | Free tiers. Cloudflare has no Postgres; D1 is SQLite and would mean rewriting every query |
@@ -76,6 +76,7 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 
 - Upload endpoint that returns a signed R2 upload URL (R2 speaks the S3 API).
 - The transcoder reads from and writes to R2 instead of `MEDIA_DIR`, and creates the item from ffprobe metadata (see "Import real songs with their metadata").
+- Queue consumer Worker: a queue cannot start a container by itself, it only delivers messages to a consumer Worker (or an HTTP pull consumer). The Worker receives each "new object" message and starts the transcoder Container for it.
 - `/media` moves from the Go API to the Worker; the API only signs. `MEDIA_SECRET` is set as a secret on both.
 - Migrations run with `goose` from CI against the hosted Postgres.
 
