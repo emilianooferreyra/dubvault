@@ -49,8 +49,26 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 
 **Goal**: upload → object storage → queue event → workers running the transcoder image → HLS to storage → CDN with signed URLs. Workers scale with the amount of incoming audio; the API never runs ffmpeg.
 
-- Open decision: the provider (AWS S3 + CloudFront, Google Cloud Storage + Cloud CDN, or Cloudflare R2 + its CDN). Compare free tiers, egress costs and signed URL support before choosing; some free tiers still ask for a payment method.
-- Depends on the image above, and on real uploads (out of scope for v1).
+ffmpeg and ffprobe are not a cloud concern: they travel inside the transcoder image (previous entry), so any container service runs them at the pinned version. Storage only holds the generated HLS files.
+
+**Recommendation (December 2026, check the prices again before starting):**
+
+| Need | Recommended | Why |
+|---|---|---|
+| Store and serve audio | Cloudflare R2 | Egress is free on every plan, and egress is the cost that grows with every play. 10 GB/month free, with no expiry |
+| Run the ffmpeg workers | Google Cloud Run | Runs the transcoder image as is and scales to zero: no cost while nothing is being transcoded |
+
+| Provider | Strengths | Weaknesses |
+|---|---|---|
+| Cloudflare R2 | Free egress, permanent free tier, cheap storage | Cannot run ffmpeg. Native presigned URLs do not work on a custom domain and WAF HMAC validation needs a paid plan, so a Worker validates our `/media/{token}/{exp}/{item_id}/...` scheme (a port of `internal/playback/signer.go`) and reads from R2 |
+| AWS (S3, SQS, ECS or Lambda, CloudFront, MediaConvert) | Everything in one place, native CloudFront signed URLs and cookies, most asked for in job offers | Egress is paid. New accounts get credits that expire after 6–12 months; set a budget alert on day one |
+| Google Cloud (Storage, Pub/Sub, Cloud Run, Transcoder API) | Cloud Run fits the image, permanent free tier | Egress is paid (about USD 0.12/GB; only about 1 GB/month free) and Cloud CDN is not free |
+
+Open decision: R2 plus Cloud Run is two providers (two accounts, two bills). All-AWS is one provider and more relevant for jobs, at a higher and less predictable cost.
+
+To confirm before starting: whether R2 asks for a payment method on the free tier, the Workers free plan limits, and the current AWS free plan.
+
+Depends on the transcoder image and on real uploads (out of scope for v1).
 
 ## Pre-commit hook
 
