@@ -19,6 +19,9 @@ type Config struct {
 	MediaDir string
 	// FFmpegPath is the ffmpeg binary used by the transcoder.
 	FFmpegPath string
+	// FFprobePath is the ffprobe binary the transcoder reads tags and
+	// duration with.
+	FFprobePath string
 	// MediaSecret signs media URLs. Only the API needs it; it checks the
 	// length at startup.
 	MediaSecret string
@@ -42,6 +45,7 @@ func load(getenv func(string) string) (Config, error) {
 		ShutdownTimeout: 10 * time.Second,
 		MediaDir:        valueOr(getenv("MEDIA_DIR"), "./media"),
 		FFmpegPath:      valueOr(getenv("FFMPEG_PATH"), "ffmpeg"),
+		FFprobePath:     valueOr(getenv("FFPROBE_PATH"), "ffprobe"),
 		MediaSecret:     getenv("MEDIA_SECRET"),
 		MediaURLTTL:     time.Hour,
 		PublicBaseURL:   valueOr(getenv("PUBLIC_BASE_URL"), "http://localhost:8080"),

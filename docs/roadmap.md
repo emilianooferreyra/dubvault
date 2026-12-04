@@ -4,17 +4,6 @@ Work that is agreed but not scheduled yet. When a phase or a feature touches one
 
 For the phases already planned, see **Status** in the [README](../README.md).
 
-## Import real songs with their metadata
-
-**Today**: `make transcode ITEM=<uuid> IN=<file>` only attaches audio to an item that already exists, such as a seed item. The title, artist and duration the client shows come from the seed, not from the audio.
-
-**Goal**: load a real song so that what the app shows matches what it plays.
-
-- The transcoder creates the playable item: title and artist from flags (`-title`, `-artist`) or from the file's tags.
-- `duration_ms` comes from the audio itself (`ffprobe`), never typed by hand.
-- Optionally, add the new item to a collection (`-collection <uuid>`).
-- Audio files never enter git: the source stays outside the repository and `media/` is ignored.
-
 ## Collection subtitle: artist and release date
 
 The interview mock shows "Album - Nirvana" in the library and "Album - 26 Sep 1991" on the detail screen. `collections` has no artist or release date, so the client cannot build that line. "Playlist - 393 songs" already works from `item_count`.
@@ -87,7 +76,7 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 **Code changes this needs:**
 
 - Upload endpoint that returns a signed R2 upload URL (R2 speaks the S3 API).
-- The transcoder reads from and writes to R2 instead of `MEDIA_DIR`, and creates the item from ffprobe metadata (see "Import real songs with their metadata").
+- The transcoder reads from and writes to R2 instead of `MEDIA_DIR` (it already creates the item from ffprobe metadata).
 - Queue consumer Worker: a queue cannot start a container by itself, it only delivers messages to a consumer Worker (or an HTTP pull consumer). The Worker receives each "new object" message and starts the transcoder Container for it.
 - `/media` moves from the Go API to the Worker; the API only signs. `MEDIA_SECRET` is set as a secret on both.
 - Migrations run with `goose` from CI against the hosted Postgres.
