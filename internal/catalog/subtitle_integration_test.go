@@ -40,6 +40,10 @@ func TestSubtitleFromTheDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Both collections must come back, or the checks below never run.
+	if len(lib.Items) != 2 {
+		t.Fatalf("library has %d items, want the album and the playlist", len(lib.Items))
+	}
 	for _, it := range lib.Items {
 		c := it.Collection
 		switch c.ID {
@@ -60,5 +64,18 @@ func TestSubtitleFromTheDatabase(t *testing.T) {
 	}
 	if s := page.Summary; s.Artist == nil || *s.Artist != "Nirvana" || s.ReleaseDate == nil || *s.ReleaseDate != "1991-09-26" {
 		t.Errorf("detail summary = %v / %v", s.Artist, s.ReleaseDate)
+	}
+}
+
+// pgx cannot scan 'infinity' into a time.Time, so one such row would fail
+// every library page of its users. The column refuses it.
+func TestReleaseDateMustBeFinite(t *testing.T) {
+	pool := dbtest.New(t)
+	ctx := context.Background()
+	for _, v := range []string{"infinity", "-infinity"} {
+		_, err := pool.Exec(ctx, "INSERT INTO collections (id, type, title, release_date) VALUES ($1, 'album', 'A', $2::date)", uuid.New(), v)
+		if err == nil {
+			t.Errorf("release_date = %s was accepted, want a check violation", v)
+		}
 	}
 }

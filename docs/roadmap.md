@@ -4,7 +4,6 @@ Work that is agreed but not scheduled yet. When a phase or a feature touches one
 
 For the phases already planned, see **Status** in the [README](../README.md).
 
-
 ## Offline downloads (save button)
 
 The interview lists "Offline support (via save button)" as a non-functional requirement. The backend already handles the offline side of plays (late, batched, out of order). Downloading the audio itself is not designed or tested yet.
