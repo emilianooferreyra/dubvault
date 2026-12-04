@@ -15,6 +15,28 @@ For the phases already planned, see **Status** in the [README](../README.md).
 - Optionally, add the new item to a collection (`-collection <uuid>`).
 - Audio files never enter git: the source stays outside the repository and `media/` is ignored.
 
+## Collection subtitle: artist and release date
+
+The interview mock shows "Album - Nirvana" in the library and "Album - 26 Sep 1991" on the detail screen. `collections` has no artist or release date, so the client cannot build that line. "Playlist - 393 songs" already works from `item_count`.
+
+- Add `artist` (albums and podcasts) and `release_date` (albums) to `collections`, nullable because playlists have neither.
+- Expose them in `CollectionSummary` (both screens use the subtitle). Keep it light: two short fields, no tracks.
+
+## Offline downloads (save button)
+
+The interview lists "Offline support (via save button)" as a non-functional requirement. The backend already handles the offline side of plays (late, batched, out of order). Downloading the audio itself is not designed or tested yet.
+
+- Likely enough today: the client downloads one rendition (manifest and every segment) with the signed URLs from `/items/{id}/stream`, then plays the local files. Confirm that a full song downloads well within `MEDIA_URL_TTL`, and document the flow in the README.
+- Decide whether the client picks the rendition to download (for example 128k) or the API offers a download-specific response.
+- Out of scope for v1: download limits per user and DRM for downloaded files.
+
+## Start a collection from any position
+
+"Play a collection from start/any index" works today: the client taps an item it already loaded and fetches the following pages with `next_cursor` to fill the queue. `PlayableItem` does not carry its `position`, so the client relies on the order of what it loaded.
+
+- Open question: starting deep in a long collection without loading the earlier pages (a deep link, resuming a playlist, shuffle over every item). An optional `from_position` on `GET /collections/{id}`, or returning `position` on each item, would cover it.
+- Do it only if the client needs it.
+
 ## JSON bodies for router 404 and 405
 
 `net/http` answers unknown routes (404) and wrong methods (405) with plain text. Every other error uses `{"error": {"code", "message"}}`. Wrap the mux so these two follow the same shape.
