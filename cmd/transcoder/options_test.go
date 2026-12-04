@@ -32,8 +32,20 @@ func TestParseFlagsCreateMode(t *testing.T) {
 func TestParseFlagsAttachMode(t *testing.T) {
 	item := uuid.New()
 	opts, err := parseFlags([]string{"-item", item.String(), "-in", "song.mp3"})
-	if err != nil || opts.item != item || opts.in != "song.mp3" {
+	if err != nil || !opts.attach || opts.item != item || opts.in != "song.mp3" {
 		t.Fatalf("opts = %+v, err = %v", opts, err)
+	}
+
+	// The nil UUID parses: it is still attach mode, so the command fails with
+	// "item does not exist" instead of importing a new item.
+	opts, err = parseFlags([]string{"-item", uuid.Nil.String(), "-in", "song.mp3"})
+	if err != nil || !opts.attach || opts.item != uuid.Nil {
+		t.Fatalf("nil UUID: opts = %+v, err = %v; want attach mode", opts, err)
+	}
+
+	opts, err = parseFlags([]string{"-in", "song.mp3"})
+	if err != nil || opts.attach {
+		t.Fatalf("no -item: opts = %+v, err = %v; want import mode", opts, err)
 	}
 }
 

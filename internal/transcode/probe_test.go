@@ -117,6 +117,26 @@ func TestProbeReadsTagsAndDuration(t *testing.T) {
 	}
 }
 
+// A file name that starts with "-" is a file, not an ffprobe option.
+func TestProbeReadsFileNamedLikeAnOption(t *testing.T) {
+	requireFFprobe(t)
+	dir := t.TempDir()
+	cmd := exec.CommandContext(t.Context(), "ffmpeg", "-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "sine=duration=1", "-c:a", "libmp3lame", filepath.Join(dir, "-song.mp3"))
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("generate tone: %v: %s", err, b)
+	}
+	t.Chdir(dir)
+
+	got, err := (Transcoder{}).Probe(t.Context(), "-song.mp3")
+	if err != nil {
+		t.Fatalf("Probe: %v", err)
+	}
+	if got.DurationMs < 900 || got.DurationMs > 1100 {
+		t.Errorf("DurationMs = %d, want about 1000", got.DurationMs)
+	}
+}
+
 func TestProbeFailsOnNonAudio(t *testing.T) {
 	requireFFprobe(t)
 	bad := filepath.Join(t.TempDir(), "not-audio.mp3")
