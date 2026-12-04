@@ -40,9 +40,10 @@ func rendition(kbps int) Rendition {
 // DefaultRenditions: low for bad networks, high for good ones.
 var DefaultRenditions = []Rendition{rendition(64), rendition(128), rendition(256)}
 
-// Transcoder runs ffmpeg. The zero value uses "ffmpeg" from $PATH.
+// Transcoder runs ffmpeg and ffprobe. The zero value uses both from $PATH.
 type Transcoder struct {
-	FFmpeg string
+	FFmpeg  string
+	FFprobe string
 }
 
 func (t Transcoder) binary() string {
