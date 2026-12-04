@@ -14,6 +14,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A hung step (for example a slow package mirror) fails fast instead of
+    # holding the pull request for hours.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18-alpine
@@ -42,6 +45,13 @@ jobs:
         with:
           version: v2.15.0
       - name: Install ffmpeg (transcode tests)
-        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+        timeout-minutes: 5
+        # --no-install-recommends skips about a hundred optional packages, and
+        # removing man-db's auto-update skips rebuilding man pages after install.
+        run: |
+          command -v ffmpeg && exit 0
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
       - name: Test
         run: go test ./...
