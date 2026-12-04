@@ -58,7 +58,7 @@ curl -H "$U" -X PUT localhost:8080/me/episodes/<episode id>/progress \
 | POST | `/me/plays` | Up to 500 play events, idempotent: `{accepted, duplicates, rejected}` |
 | PUT | `/me/episodes/{id}/progress` | Last write wins; returns the stored `{position_ms, updated_at}` |
 
-Errors always use one shape: `{"error": {"code": "...", "message": "..."}}`. `limit` defaults to 20, max 100.
+Errors always use one shape: `{"error": {"code": "...", "message": "..."}}`, including an unknown route (`404 route_not_found`) and a wrong method (`405 method_not_allowed`, with an `Allow` header). `limit` defaults to 20, max 100.
 
 ## How it works
 

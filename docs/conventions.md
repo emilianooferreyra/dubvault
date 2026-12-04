@@ -31,7 +31,7 @@ Log with `log/slog`, never with the `log` package.
 
 Write errors with `httpx.WriteError`, never `http.Error`.
 
-**Why**: every error has the same JSON shape, `{"error": {"code": "...", "message": "..."}}`; `http.Error` answers plain text.
+**Why**: every error has the same JSON shape, `{"error": {"code": "...", "message": "..."}}`; `http.Error` answers plain text. The router's own 404 and 405 get the same shape from `httpx.RouterErrors`, which wraps the mux in `cmd/api`.
 
 ## Context and I/O
 

@@ -31,10 +31,6 @@ The interview lists "Offline support (via save button)" as a non-functional requ
 - Decide whether the client picks the rendition to download (for example 128k) or the API offers a download-specific response.
 - Out of scope for v1: download limits per user and DRM for downloaded files.
 
-## JSON bodies for router 404 and 405
-
-`net/http` answers unknown routes (404) and wrong methods (405) with plain text. Every other error uses `{"error": {"code", "message"}}`. Wrap the mux so these two follow the same shape.
-
 ## CORS for a web client
 
 `/media` allows any origin (the signed URL is the authorization). The JSON API does not send CORS headers yet, and `X-User-ID` is a custom header, so browsers send a preflight `OPTIONS` request first. Needed before the web build of the client calls the API.
