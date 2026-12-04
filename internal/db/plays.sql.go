@@ -13,9 +13,12 @@ import (
 )
 
 const existingItemIDs = `-- name: ExistingItemIDs :many
-SELECT id FROM playable_items WHERE id = ANY($1::uuid[])
+SELECT id FROM playable_items WHERE id = ANY($1::uuid[]) FOR KEY SHARE
 `
 
+// FOR KEY SHARE keeps the found items from being deleted until the batch
+// commits, so a delete in between cannot fail an insert on the foreign key.
+// It does not block other plays, which take the same lock.
 func (q *Queries) ExistingItemIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, existingItemIDs, ids)
 	if err != nil {
