@@ -42,33 +42,51 @@ For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url
 
 - Rebuild and publish only when the `Dockerfile` changes.
 - Needs no cloud account: GitHub Container Registry is enough.
+- The cloud workers below run this same image.
 
-## Transcoding as a service (cloud)
+## Cloud: uploads processed by workers (Cloudflare)
 
-**Today**: `cmd/transcoder` is a CLI run by hand, and media is served from local disk by Go.
+**Decision (December 2026):** Cloudflare for storage, delivery and workers, with Postgres hosted outside Cloudflare (Neon or Supabase). Scheduled after the mobile client.
 
-**Goal**: upload → object storage → queue event → workers running the transcoder image → HLS to storage → CDN with signed URLs. Workers scale with the amount of incoming audio; the API never runs ffmpeg.
+**Why Cloudflare:** egress is free on every plan, and in streaming egress is the cost that grows with every play. R2 includes 10 GB/month free, with no expiry. Discarded: AWS (most complete, but egress is paid and the credits for new accounts expire) and Google Cloud (Cloud Run fits well, but egress is paid and Cloud SQL has no free tier).
 
-ffmpeg and ffprobe are not a cloud concern: they travel inside the transcoder image (previous entry), so any container service runs them at the pinned version. Storage only holds the generated HLS files.
+**Goal:** the user uploads a song from the app and everything runs in the cloud. Nothing is transcoded on a developer machine.
 
-**Recommendation (December 2026, check the prices again before starting):**
+```
+1. App       → asks to upload → API (Go) returns a signed upload URL for R2
+2. App       → uploads the file straight to R2 (it never goes through the API)
+3. R2        → "new object" event → Queue
+4. Queue     → starts a Container from the transcoder image (ffmpeg + ffprobe)
+5. Container → reads title, artist and duration with ffprobe, writes the HLS package to R2
+6. Container → tells the API → item and assets rows created in Postgres
+7. App       → plays through the usual signed URL; a Worker validates it and reads from R2
+```
 
-| Need | Recommended | Why |
+| Piece | Where | Cost |
 |---|---|---|
-| Store and serve audio | Cloudflare R2 | Egress is free on every plan, and egress is the cost that grows with every play. 10 GB/month free, with no expiry |
-| Run the ffmpeg workers | Google Cloud Run | Runs the transcoder image as is and scales to zero: no cost while nothing is being transcoded |
+| Audio storage and delivery | R2 | 10 GB/month free, free egress |
+| Signed URL validation | Worker (a port of `internal/playback/signer.go`) | Free plan |
+| "New audio" events | Queues | Free plan: 10,000 operations/day, 24 h retention |
+| ffmpeg workers | Containers running the transcoder image | Workers Paid plan, USD 5/month with included usage. The one piece Cloudflare cannot run for free |
+| API in Go | Containers (same plan) or another host | Decide when the API goes online |
+| Postgres | Neon or Supabase, connected directly or through Hyperdrive | Free tiers. Cloudflare has no Postgres; D1 is SQLite and would mean rewriting every query |
+| Transcoder image | GitHub Container Registry | Free |
 
-| Provider | Strengths | Weaknesses |
-|---|---|---|
-| Cloudflare R2 | Free egress, permanent free tier, cheap storage | Cannot run ffmpeg. Native presigned URLs do not work on a custom domain and WAF HMAC validation needs a paid plan, so a Worker validates our `/media/{token}/{exp}/{item_id}/...` scheme (a port of `internal/playback/signer.go`) and reads from R2 |
-| AWS (S3, SQS, ECS or Lambda, CloudFront, MediaConvert) | Everything in one place, native CloudFront signed URLs and cookies, most asked for in job offers | Egress is paid. New accounts get credits that expire after 6–12 months; set a budget alert on day one |
-| Google Cloud (Storage, Pub/Sub, Cloud Run, Transcoder API) | Cloud Run fits the image, permanent free tier | Egress is paid (about USD 0.12/GB; only about 1 GB/month free) and Cloud CDN is not free |
+**Code changes this needs:**
 
-Open decision: R2 plus Cloud Run is two providers (two accounts, two bills). All-AWS is one provider and more relevant for jobs, at a higher and less predictable cost.
+- Upload endpoint that returns a signed R2 upload URL (R2 speaks the S3 API).
+- The transcoder reads from and writes to R2 instead of `MEDIA_DIR`, and creates the item from ffprobe metadata (see "Import real songs with their metadata").
+- `/media` moves from the Go API to the Worker; the API only signs. `MEDIA_SECRET` is set as a secret on both.
+- Migrations run with `goose` from CI against the hosted Postgres.
 
-To confirm before starting: whether R2 asks for a payment method on the free tier, the Workers free plan limits, and the current AWS free plan.
+**To confirm against the official docs before starting:**
 
-Depends on the transcoder image and on real uploads (out of scope for v1).
+- R2 event notifications can feed a Queue (steps 3 and 4).
+- Whether R2 asks for a payment method on the free tier.
+- Containers limits (instance size, how long a job may run) for a full song.
+- Current prices: these figures are from December 2026.
+
+**Until then (no cost):** R2 for media, the Worker for signed URLs, Neon for Postgres, and the API on a developer machine is enough to build and test the client.
 
 ## Pre-commit hook
 
