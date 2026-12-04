@@ -186,15 +186,39 @@ func (f *fakeStore) GetCollection(context.Context, uuid.UUID) (db.GetCollectionR
 func TestCollectionCursorRequiresPosition(t *testing.T) {
 	svc := NewService(fixture())
 	missing, _ := pagination.Encode(map[string]any{})
-	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, missing, 2); !errors.Is(err, pagination.ErrInvalidCursor) {
+	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, missing, nil, 2); !errors.Is(err, pagination.ErrInvalidCursor) {
 		t.Errorf("cursor {}: err = %v, want ErrInvalidCursor", err)
 	}
 
 	// Position 0 is a real position: the cursor is valid, so the call reaches
 	// the store (which reports the collection as missing).
 	zero, _ := pagination.Encode(map[string]any{"v": 0})
-	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, zero, 2); !errors.Is(err, ErrNotFound) {
+	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, zero, nil, 2); !errors.Is(err, ErrNotFound) {
 		t.Errorf("cursor {v:0}: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestParseFromPosition(t *testing.T) {
+	if got, err := ParseFromPosition(""); err != nil || got != nil {
+		t.Errorf("ParseFromPosition(\"\") = %v, %v; want nil, nil", got, err)
+	}
+	for raw, want := range map[string]int32{"0": 0, "15": 15} {
+		if got, err := ParseFromPosition(raw); err != nil || got == nil || *got != want {
+			t.Errorf("ParseFromPosition(%q) = %v, %v; want %d", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{"-1", "abc", "1.5", "2147483648"} {
+		if _, err := ParseFromPosition(raw); !errors.Is(err, ErrInvalidFromPosition) {
+			t.Errorf("ParseFromPosition(%q) err = %v, want ErrInvalidFromPosition", raw, err)
+		}
+	}
+}
+
+func TestCollectionRejectsCursorWithFromPosition(t *testing.T) {
+	svc := NewService(fixture())
+	cursor, _ := pagination.Encode(map[string]any{"v": 0})
+	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, cursor, new(int32(5)), 2); !errors.Is(err, ErrInvalidFromPosition) {
+		t.Errorf("cursor and from_position: err = %v, want ErrInvalidFromPosition", err)
 	}
 }
 

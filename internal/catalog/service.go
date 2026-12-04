@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,8 +16,9 @@ import (
 )
 
 var (
-	ErrNotFound    = errors.New("not found")
-	ErrInvalidSort = errors.New("invalid sort")
+	ErrNotFound            = errors.New("not found")
+	ErrInvalidSort         = errors.New("invalid sort")
+	ErrInvalidFromPosition = errors.New("invalid from_position")
 )
 
 type Sort string
@@ -36,6 +38,19 @@ func ParseSort(raw string) (Sort, error) {
 	default:
 		return "", ErrInvalidSort
 	}
+}
+
+// ParseFromPosition reads the optional from_position query parameter: nil when
+// absent, otherwise a non-negative int32 (positions are int32 in the schema).
+func ParseFromPosition(raw string) (*int32, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	n, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || n < 0 {
+		return nil, ErrInvalidFromPosition
+	}
+	return new(int32(n)), nil
 }
 
 // Store is the subset of the generated queries the catalog needs. Defined
@@ -250,9 +265,18 @@ type collectionCursor struct {
 }
 
 // Collection returns the collection's summary and detail plus one page of
-// its items, in playback order.
-func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCursor string, limit int) (CollectionPage, error) {
+// its items, in playback order. from starts the first page at the first item
+// whose position is at least from (see docs/decisions.md 022); later pages use
+// the cursor, so the two cannot be combined.
+func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCursor string, from *int32, limit int) (CollectionPage, error) {
 	after := int32(-1)
+	if from != nil {
+		if rawCursor != "" || *from < 0 {
+			return CollectionPage{}, ErrInvalidFromPosition
+		}
+		// position > from-1 is position >= from; from >= 0, so no underflow.
+		after = *from - 1
+	}
 	if rawCursor != "" {
 		var cur collectionCursor
 		if err := pagination.Decode(rawCursor, &cur); err != nil {
@@ -308,6 +332,7 @@ func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCurso
 			Artist:     r.Artist,
 			DurationMs: r.DurationMs,
 			ProgressMs: r.ProgressMs,
+			Position:   new(r.Position),
 		})
 	}
 	return page, nil

@@ -31,13 +31,6 @@ The interview lists "Offline support (via save button)" as a non-functional requ
 - Decide whether the client picks the rendition to download (for example 128k) or the API offers a download-specific response.
 - Out of scope for v1: download limits per user and DRM for downloaded files.
 
-## Start a collection from any position
-
-"Play a collection from start/any index" works today: the client taps an item it already loaded and fetches the following pages with `next_cursor` to fill the queue. `PlayableItem` does not carry its `position`, so the client relies on the order of what it loaded.
-
-- Open question: starting deep in a long collection without loading the earlier pages (a deep link, resuming a playlist, shuffle over every item). An optional `from_position` on `GET /collections/{id}` would cover it: the server starts the page there. Returning `position` on each item is not enough by itself, because cursors are opaque and only come from `next_cursor`, so a client cannot build one for a page it never loaded.
-- Do it only if the client needs it.
-
 ## JSON bodies for router 404 and 405
 
 `net/http` answers unknown routes (404) and wrong methods (405) with plain text. Every other error uses `{"error": {"code", "message"}}`. Wrap the mux so these two follow the same shape.
