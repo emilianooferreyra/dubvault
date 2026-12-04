@@ -61,13 +61,19 @@ func (h *Handler) collection(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	limit, err := pagination.ParseLimit(r.URL.Query().Get("limit"))
+	q := r.URL.Query()
+	limit, err := pagination.ParseLimit(q.Get("limit"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	from, err := ParseFromPosition(q.Get("from_position"))
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 
-	page, err := h.svc.Collection(r.Context(), userID, id, r.URL.Query().Get("cursor"), limit)
+	page, err := h.svc.Collection(r.Context(), userID, id, q.Get("cursor"), from, limit)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -109,6 +115,10 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_limit", "limit must be a positive integer")
 	case errors.Is(err, pagination.ErrInvalidCursor):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_cursor", "cursor is invalid or belongs to another request")
+	case errors.Is(err, ErrInvalidFromPosition):
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_from_position", "from_position must be a non-negative integer")
+	case errors.Is(err, ErrCursorWithFromPosition):
+		httpx.WriteError(w, http.StatusBadRequest, "cursor_with_from_position", "send cursor or from_position, not both")
 	case errors.Is(err, errInvalidID):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_id", "id must be a UUID")
 	case errors.Is(err, ErrNotFound):

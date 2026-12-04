@@ -51,7 +51,7 @@ curl -H "$U" -X PUT localhost:8080/me/episodes/<episode id>/progress \
 |---|---|---|
 | GET | `/healthz` | `{"status":"ok"}`, or 503 if Postgres is down |
 | GET | `/me/library?sort=recent\|added&cursor=&limit=` | `{items: LibraryItem[], next_cursor}` |
-| GET | `/collections/{id}?cursor=&limit=` | `{summary, detail, items: PlayableItem[], next_cursor}` |
+| GET | `/collections/{id}?cursor=&limit=&from_position=` | `{summary, detail, items: PlayableItem[], next_cursor}`. `from_position` starts the first page at that position; each item carries its `position` |
 | GET | `/items/{id}` | `PlayableItem`, with `progress_ms` for episodes |
 | GET | `/items/{id}/stream` | `{type: "hls", manifest_url, expires_at}` |
 | GET | `/media/{token}/{exp}/{item_id}/{file}` | HLS manifest and segments; the signed URL is the authorization |
