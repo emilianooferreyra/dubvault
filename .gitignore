@@ -9,3 +9,5 @@ coverage.out
 .agents
 .claude
 skills-lock.json
+
+.DS_Store
