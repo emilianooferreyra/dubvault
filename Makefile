@@ -7,7 +7,7 @@ TEST_DATABASE_URL ?= $(DATABASE_URL)
 
 MIGRATIONS_DIR := db/migrations
 
-.PHONY: up down migrate migrate-down migrate-status sqlc seed transcode run test lint check
+.PHONY: up down migrate migrate-down migrate-status sqlc seed transcode import run test lint check
 
 up: ## Start Postgres and wait until it is healthy
 	docker compose up -d --wait
@@ -32,6 +32,11 @@ seed: ## Wipe the database and load demo data
 
 transcode: ## Transcode audio to HLS: make transcode ITEM=<uuid> IN=<file.mp3>
 	go run ./cmd/transcoder -item "$(ITEM)" -in "$(IN)"
+
+import: ## Import a song as a new item: make import IN=<file> [TITLE=] [ARTIST=] [KIND=episode] [COLLECTION=<uuid>]
+	go run ./cmd/transcoder -in "$(IN)" \
+		$(if $(TITLE),-title "$(TITLE)") $(if $(ARTIST),-artist "$(ARTIST)") \
+		$(if $(KIND),-kind "$(KIND)") $(if $(COLLECTION),-collection "$(COLLECTION)")
 
 run: ## Run the HTTP API
 	go run ./cmd/api

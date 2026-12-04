@@ -28,8 +28,9 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("MediaURLTTL = %v, PublicBaseURL = %q, MediaSecret set = %v; want 1h, http://localhost:8080, unset",
 			cfg.MediaURLTTL, cfg.PublicBaseURL, cfg.MediaSecret != "")
 	}
-	if cfg.MediaDir != "./media" || cfg.FFmpegPath != "ffmpeg" {
-		t.Errorf("MediaDir = %q, FFmpegPath = %q; want ./media, ffmpeg", cfg.MediaDir, cfg.FFmpegPath)
+	if cfg.MediaDir != "./media" || cfg.FFmpegPath != "ffmpeg" || cfg.FFprobePath != "ffprobe" {
+		t.Errorf("MediaDir = %q, FFmpegPath = %q, FFprobePath = %q; want ./media, ffmpeg, ffprobe",
+			cfg.MediaDir, cfg.FFmpegPath, cfg.FFprobePath)
 	}
 }
 
@@ -41,6 +42,7 @@ func TestLoadOverrides(t *testing.T) {
 		"SHUTDOWN_TIMEOUT": "3s",
 		"MEDIA_DIR":        "/srv/media",
 		"FFMPEG_PATH":      "/opt/bin/ffmpeg",
+		"FFPROBE_PATH":     "/opt/bin/ffprobe",
 		"MEDIA_SECRET":     "s3cret",
 		"MEDIA_URL_TTL":    "15m",
 		"PUBLIC_BASE_URL":  "https://api.example.com",
@@ -49,7 +51,7 @@ func TestLoadOverrides(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second ||
-		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" ||
+		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" || cfg.FFprobePath != "/opt/bin/ffprobe" ||
 		cfg.MediaSecret != "s3cret" || cfg.MediaURLTTL != 15*time.Minute || cfg.PublicBaseURL != "https://api.example.com" {
 		t.Errorf("overrides not applied: %+v", cfg)
 	}

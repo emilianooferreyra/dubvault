@@ -135,6 +135,12 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Discarded:** an index (`OFFSET N`): positions can have gaps, and `OFFSET` reads and drops every earlier row (the convention tests forbid it). Also discarded: letting the client build a cursor from a position: cursors are opaque.
 - **Risk:** `position` is a sort key, not an index: with gaps, the 150th item is not at position 150. A deep link must store the item's `position`, not its row number.
 
+## 023 — Imported songs: the item is created after ffmpeg, in one transaction
+
+- **Chosen:** without `-item`, the transcoder reads duration, title and artist with ffprobe (flags override the tags), makes the item ID in Go (UUID v7, like the column default) because the HLS folder is named after it, transcodes, and only then creates the item, its asset and its collection entry in one transaction. A new collection entry goes after the last `position`, with the collection row locked so two imports cannot take the same one. If the save fails, the HLS folder is removed only when the item is really not in the database: a commit error can hide a commit that went through.
+- **Discarded:** creating the item first and transcoding after: a failed or cancelled ffmpeg run would leave an item with no audio in the catalog. Also discarded: typing the duration by hand, which drifts from the audio.
+- **Risk:** a crash between ffmpeg and the commit, or a failed cleanup (logged with the folder path), leaves an HLS folder that no row points at. It is harmless (nothing serves it) and the next run with a new ID does not reuse it.
+
 ## 024 — Collection subtitle: two nullable columns, the date as YYYY-MM-DD
 
 - **Chosen:** `collections.artist` (albums and podcasts) and `collections.release_date` (albums), both nullable because playlists have neither. `CollectionSummary` carries them on both screens, so the client builds "Album - Nirvana" or "Album - 26 Sep 1991" itself. `release_date` is a `date` and goes out as `"1991-09-26"`, never as a timestamp, so no time zone can move it to the day before.

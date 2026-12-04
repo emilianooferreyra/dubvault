@@ -34,6 +34,17 @@ func (q *Queries) AddCollectionItem(ctx context.Context, arg AddCollectionItemPa
 	return err
 }
 
+const collectionExists = `-- name: CollectionExists :one
+SELECT EXISTS (SELECT 1 FROM collections WHERE id = $1)
+`
+
+func (q *Queries) CollectionExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, collectionExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const createCollection = `-- name: CreateCollection :exec
 INSERT INTO collections (id, type, title, description, notes, artwork_url, owner_id, artist, release_date)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -64,6 +75,33 @@ func (q *Queries) CreateCollection(ctx context.Context, arg CreateCollectionPara
 		arg.ReleaseDate,
 	)
 	return err
+}
+
+const lockCollection = `-- name: LockCollection :one
+SELECT id FROM collections WHERE id = $1 FOR UPDATE
+`
+
+// Locks the collection row so two imports into the same collection take turns
+// picking the next position. No row means the collection does not exist.
+func (q *Queries) LockCollection(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockCollection, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const nextCollectionPosition = `-- name: NextCollectionPosition :one
+SELECT COALESCE(MAX(position) + 1, 0)::integer AS next_position
+FROM collection_items
+WHERE collection_id = $1
+`
+
+// Positions can have gaps; a new item goes after the last one.
+func (q *Queries) NextCollectionPosition(ctx context.Context, collectionID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, nextCollectionPosition, collectionID)
+	var next_position int32
+	err := row.Scan(&next_position)
+	return next_position, err
 }
 
 const refreshCollectionItemCount = `-- name: RefreshCollectionItemCount :exec

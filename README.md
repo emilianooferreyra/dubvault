@@ -33,8 +33,9 @@ curl -H "$U" "localhost:8080/me/library?sort=recent&limit=2"
 # 2. A collection and its first items.
 curl -H "$U" "localhost:8080/collections/<collection id>?limit=5"
 
-# 3. Give an item audio, then ask for a signed stream URL and play it.
-make transcode ITEM=<item id> IN=song.mp3
+# 3. Import a song (title and artist from its tags, or TITLE= and ARTIST=),
+#    then ask for a signed stream URL and play it. The log prints the new item_id.
+make import IN=~/Music/song.mp3 COLLECTION=<collection id>
 curl -H "$U" localhost:8080/items/<item id>/stream
 ffplay "<manifest_url from the response>"
 
@@ -84,6 +85,8 @@ A phone that was offline sends its plays later, in a batch, maybe twice. Each ev
 
 `cmd/transcoder` runs ffmpeg into three AAC renditions (64k, 128k, 256k) with 6-second segments and a master playlist, writes them to a temporary folder, swaps it into `media/{item_id}/`, and records it in `assets`. The player picks the rendition that fits the network.
 
+Without `-item` it imports a new song: ffprobe reads the duration and the title and artist tags (`-title` and `-artist` override them), and the item, its asset and, with `-collection`, its place at the end of that collection are saved in one transaction after ffmpeg succeeds. Audio files stay outside the repository; `media/` is ignored by git.
+
 ## Architecture
 
 A modular monolith: one Go module, two binaries (`cmd/api` and `cmd/transcoder`), plus `cmd/seed`.
@@ -128,6 +131,7 @@ Every trade-off has a short entry in [`docs/decisions.md`](docs/decisions.md): w
 | `MEDIA_URL_TTL` | `1h` | How long a signed URL works |
 | `MEDIA_DIR` | `./media` | HLS output, one folder per item |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary for the transcoder |
+| `FFPROBE_PATH` | `ffprobe` | ffprobe binary the transcoder reads tags and duration with |
 | `HTTP_ADDR` | `:8080` | Listen address |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SHUTDOWN_TIMEOUT` | `10s` | Grace period for in-flight requests |
@@ -139,7 +143,8 @@ Every trade-off has a short entry in [`docs/decisions.md`](docs/decisions.md): w
 | `make check` | Lint (convention rules) and tests. CI runs it on every pull request |
 | `make test` | All tests. Integration tests use the local Postgres |
 | `make lint` | `golangci-lint run` (2.15+) with `.golangci.yml` |
-| `make transcode ITEM=<uuid> IN=<file>` | Transcode audio to HLS in `media/{item_id}/` and record it in `assets` |
+| `make import IN=<file> [TITLE=] [ARTIST=] [KIND=episode] [COLLECTION=<uuid>]` | Create a new item from a song (tags and duration via ffprobe), transcode it, and optionally append it to a collection |
+| `make transcode ITEM=<uuid> IN=<file>` | Transcode audio for an existing item in `media/{item_id}/` and record it in `assets` |
 | `make sqlc` | Regenerate `internal/db` from `db/queries` |
 | `make migrate-down` | Roll back the last migration |
 | `make down` | Stop Postgres (data stays in the volume) |
@@ -150,7 +155,7 @@ Every trade-off has a short entry in [`docs/decisions.md`](docs/decisions.md): w
 |---|---|---|
 | Unit | Cursors, limits, URL signing, config, handlers with fakes, ffmpeg arguments | Nothing |
 | Integration | Library order and pagination with no duplicates or gaps (also while a collection moves up), collection paging, play idempotency, late and out-of-order plays, progress last-write-wins | Postgres (`make up`) |
-| Transcode | A real ffmpeg run on a generated tone | `ffmpeg` |
+| Transcode | A real ffmpeg run on a generated tone, and ffprobe reading its tags and duration | `ffmpeg`, `ffprobe` |
 | Conventions | Rules a linter cannot check (no `OFFSET`, routes declare their method, package names) | Nothing |
 
 Each integration test runs in its own throwaway schema, so it never touches the seeded data. They are skipped locally when `TEST_DATABASE_URL` is unset (`make test` sets it), and fail in CI if it is missing.
@@ -159,7 +164,7 @@ The [conventions](docs/conventions.md) (no ORM, `log/slog`, JSON errors, keyset 
 
 ## Status
 
-All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (real song import, CORS for the web client...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
+All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (offline downloads, CORS for the web client...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
 
 ## Out of scope for v1
 
