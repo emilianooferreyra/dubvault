@@ -116,7 +116,9 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, pagination.ErrInvalidCursor):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_cursor", "cursor is invalid or belongs to another request")
 	case errors.Is(err, ErrInvalidFromPosition):
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_from_position", "from_position must be a non-negative integer and cannot be combined with cursor")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_from_position", "from_position must be a non-negative integer")
+	case errors.Is(err, ErrCursorWithFromPosition):
+		httpx.WriteError(w, http.StatusBadRequest, "cursor_with_from_position", "send cursor or from_position, not both")
 	case errors.Is(err, errInvalidID):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_id", "id must be a UUID")
 	case errors.Is(err, ErrNotFound):

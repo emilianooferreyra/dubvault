@@ -16,9 +16,10 @@ import (
 )
 
 var (
-	ErrNotFound            = errors.New("not found")
-	ErrInvalidSort         = errors.New("invalid sort")
-	ErrInvalidFromPosition = errors.New("invalid from_position")
+	ErrNotFound               = errors.New("not found")
+	ErrInvalidSort            = errors.New("invalid sort")
+	ErrInvalidFromPosition    = errors.New("invalid from_position")
+	ErrCursorWithFromPosition = errors.New("cursor combined with from_position")
 )
 
 type Sort string
@@ -42,9 +43,13 @@ func ParseSort(raw string) (Sort, error) {
 
 // ParseFromPosition reads the optional from_position query parameter: nil when
 // absent, otherwise a non-negative int32 (positions are int32 in the schema).
+// Only plain digits are accepted: no sign, so "+5" and "-0" are rejected.
 func ParseFromPosition(raw string) (*int32, error) {
 	if raw == "" {
 		return nil, nil
+	}
+	if raw[0] < '0' || raw[0] > '9' {
+		return nil, ErrInvalidFromPosition
 	}
 	n, err := strconv.ParseInt(raw, 10, 32)
 	if err != nil || n < 0 {
@@ -271,7 +276,10 @@ type collectionCursor struct {
 func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCursor string, from *int32, limit int) (CollectionPage, error) {
 	after := int32(-1)
 	if from != nil {
-		if rawCursor != "" || *from < 0 {
+		if rawCursor != "" {
+			return CollectionPage{}, ErrCursorWithFromPosition
+		}
+		if *from < 0 {
 			return CollectionPage{}, ErrInvalidFromPosition
 		}
 		// position > from-1 is position >= from; from >= 0, so no underflow.
