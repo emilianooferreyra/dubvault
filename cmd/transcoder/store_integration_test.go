@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -96,5 +98,39 @@ func TestSaveNewItemMissingCollectionSavesNothing(t *testing.T) {
 	}
 	if _, err := db.New(pool).GetAssetManifest(ctx, item.ID); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("asset lookup err = %v, want no rows", err)
+	}
+}
+
+// After a failed save the HLS folder goes only if the item is really not in
+// the database: a commit error can hide a commit that went through.
+func TestDiscardPackageKeepsAudioOfSavedItems(t *testing.T) {
+	pool := dbtest.New(t)
+	ctx := t.Context()
+	q := db.New(pool)
+	mediaDir := t.TempDir()
+
+	saved := db.CreatePlayableItemParams{ID: uuid.New(), Kind: "track", Title: "T", Artist: "A", DurationMs: 1000}
+	if err := q.CreatePlayableItem(ctx, saved); err != nil {
+		t.Fatal(err)
+	}
+	unsaved := uuid.New()
+	for _, id := range []uuid.UUID{saved.ID, unsaved} {
+		if err := os.MkdirAll(filepath.Join(mediaDir, id.String()), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if removed, err := discardPackage(ctx, q, mediaDir, saved.ID); err != nil || removed {
+		t.Errorf("saved item: removed = %v, err = %v; want the folder kept", removed, err)
+	}
+	if _, err := os.Stat(filepath.Join(mediaDir, saved.ID.String())); err != nil {
+		t.Errorf("saved item folder: %v", err)
+	}
+
+	if removed, err := discardPackage(ctx, q, mediaDir, unsaved); err != nil || !removed {
+		t.Errorf("unsaved item: removed = %v, err = %v; want the folder removed", removed, err)
+	}
+	if _, err := os.Stat(filepath.Join(mediaDir, unsaved.String())); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("unsaved item folder still there: %v", err)
 	}
 }

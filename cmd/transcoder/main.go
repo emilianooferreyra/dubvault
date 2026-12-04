@@ -139,8 +139,19 @@ func importNew(ctx context.Context, pool txBeginnerQuerier, tc transcode.Transco
 	}
 	position, err := saveNewItem(ctx, pool, item, asset, opts.collection)
 	if err != nil {
-		// No row points at the package, so remove it.
-		_ = os.RemoveAll(filepath.Join(mediaDir, item.ID.String()))
+		// ctx may be the reason the save failed, so the cleanup gets its own.
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		folder := filepath.Join(mediaDir, item.ID.String())
+		removed, cleanupErr := discardPackage(cleanupCtx, db.New(pool), mediaDir, item.ID)
+		switch {
+		case cleanupErr != nil:
+			slog.Warn("could not clean up after the failed save; check the item and its folder by hand",
+				"item_id", item.ID, "folder", folder, "err", cleanupErr)
+		case !removed:
+			slog.Warn("the save reported an error but the item is in the database; its folder was kept",
+				"item_id", item.ID, "folder", folder)
+		}
 		return err
 	}
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,4 +68,22 @@ func saveNewItem(ctx context.Context, pool txBeginner, item db.CreatePlayableIte
 		return nil, fmt.Errorf("commit: %w", err)
 	}
 	return position, nil
+}
+
+// discardPackage removes the HLS folder of an import whose save failed, unless
+// the item is in the database after all: a commit error can hide a commit that
+// went through, and then the folder is the item's audio. It reports whether
+// the folder was removed.
+func discardPackage(ctx context.Context, q *db.Queries, mediaDir string, itemID uuid.UUID) (bool, error) {
+	saved, err := q.PlayableItemExists(ctx, itemID)
+	if err != nil {
+		return false, fmt.Errorf("check item after failed save: %w", err)
+	}
+	if saved {
+		return false, nil
+	}
+	if err := os.RemoveAll(filepath.Join(mediaDir, itemID.String())); err != nil {
+		return false, fmt.Errorf("remove package: %w", err)
+	}
+	return true, nil
 }

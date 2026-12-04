@@ -43,8 +43,10 @@ func TestParseFlagsErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		"no input":             {[]string{"-title", "T"}, "-in is required"},
-		"bad item":             {[]string{"-item", "nope", "-in", "a.mp3"}, "-item must be a UUID"},
+		"no input": {[]string{"-title", "T"}, "-in is required"},
+		"bad item": {[]string{"-item", "nope", "-in", "a.mp3"}, "-item must be a UUID"},
+		// make transcode with ITEM unset passes -item "": a typo, not an import.
+		"empty item":           {[]string{"-item", "", "-in", "a.mp3"}, "-item must be a UUID"},
 		"bad collection":       {[]string{"-collection", "nope", "-in", "a.mp3"}, "-collection must be a UUID"},
 		"bad kind":             {[]string{"-kind", "album", "-in", "a.mp3"}, `-kind must be "track" or "episode"`},
 		"item with title":      {[]string{"-item", item, "-in", "a.mp3", "-title", "T"}, "-item attaches audio"},

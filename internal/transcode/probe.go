@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -82,11 +84,16 @@ func parseProbe(b []byte) (Metadata, error) {
 }
 
 // tag returns the first non-empty value of key, compared without case
-// ("TITLE" in Vorbis comments, "title" in ID3).
+// ("TITLE" in Vorbis comments, "title" in ID3). Within one source the exact
+// lowercase key wins, then other spellings in byte order, so the result never
+// depends on map iteration order.
 func tag(sources []map[string]string, key string) string {
 	for _, tags := range sources {
-		for k, v := range tags {
-			if v = strings.TrimSpace(v); strings.EqualFold(k, key) && v != "" {
+		if v := strings.TrimSpace(tags[key]); v != "" {
+			return v
+		}
+		for _, k := range slices.Sorted(maps.Keys(tags)) {
+			if v := strings.TrimSpace(tags[k]); strings.EqualFold(k, key) && v != "" {
 				return v
 			}
 		}

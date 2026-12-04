@@ -45,7 +45,12 @@ func parseFlags(args []string) (options, error) {
 
 	opts := options{in: *in, title: *title, artist: *artist, kind: *kind, timeout: *timeout}
 
-	if *item != "" {
+	// An explicit -item "" (make transcode with ITEM unset) is a mistake, not
+	// a request to import, so it fails like any other bad UUID.
+	itemSet := false
+	fs.Visit(func(f *flag.Flag) { itemSet = itemSet || f.Name == "item" })
+
+	if itemSet {
 		id, err := uuid.Parse(*item)
 		if err != nil {
 			return options{}, fmt.Errorf("-item must be a UUID: %w", err)

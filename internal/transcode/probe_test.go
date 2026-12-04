@@ -1,6 +1,7 @@
 package transcode
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,32 @@ func TestParseProbe(t *testing.T) {
 	}
 }
 
+// The same key in two cases: the lowercase one wins on every run, not
+// whichever the map iteration reaches first.
+func TestParseProbeTagChoiceIsDeterministic(t *testing.T) {
+	js := []byte(`{"format": {"duration": "1", "tags": {"TITLE": "upper", "Title": "mixed", "title": "lower"}}}`)
+	for range 50 {
+		got, err := parseProbe(js)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "lower" {
+			t.Fatalf("Title = %q, want lower", got.Title)
+		}
+	}
+	// No lowercase key: the first key in byte order wins ("TITLE" < "Title").
+	js = []byte(`{"format": {"duration": "1", "tags": {"Title": "mixed", "TITLE": "upper"}}}`)
+	for range 50 {
+		got, err := parseProbe(js)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "upper" {
+			t.Fatalf("Title = %q, want upper", got.Title)
+		}
+	}
+}
+
 func TestParseProbeRejectsBadDuration(t *testing.T) {
 	for name, js := range map[string]string{
 		"missing":      `{"format": {}}`,
@@ -58,8 +85,17 @@ func TestParseProbeRejectsBadDuration(t *testing.T) {
 	}
 }
 
-func TestProbeReadsTagsAndDuration(t *testing.T) {
+// requireFFprobe skips tests that need ffprobe (and ffmpeg, to make input).
+func requireFFprobe(t *testing.T) {
+	t.Helper()
 	requireFFmpeg(t)
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe not installed")
+	}
+}
+
+func TestProbeReadsTagsAndDuration(t *testing.T) {
+	requireFFprobe(t)
 	in := filepath.Join(t.TempDir(), "tagged.mp3")
 	cmd := exec.CommandContext(t.Context(), "ffmpeg", "-hide_banner", "-loglevel", "error",
 		"-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-c:a", "libmp3lame",
@@ -82,9 +118,13 @@ func TestProbeReadsTagsAndDuration(t *testing.T) {
 }
 
 func TestProbeFailsOnNonAudio(t *testing.T) {
-	requireFFmpeg(t)
-	_, err := (Transcoder{}).Probe(t.Context(), filepath.Join(t.TempDir(), "missing.mp3"))
-	if err == nil || !strings.Contains(err.Error(), "ffprobe failed") {
-		t.Fatalf("err = %v, want an ffprobe failure", err)
+	requireFFprobe(t)
+	bad := filepath.Join(t.TempDir(), "not-audio.mp3")
+	if err := os.WriteFile(bad, []byte("this is not audio"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := (Transcoder{}).Probe(t.Context(), bad)
+	if err == nil || !strings.Contains(err.Error(), "ffprobe failed") || !strings.Contains(err.Error(), "not-audio.mp3") {
+		t.Fatalf("err = %v, want an ffprobe failure naming the file", err)
 	}
 }
