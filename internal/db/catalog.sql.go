@@ -13,7 +13,7 @@ import (
 )
 
 const getCollection = `-- name: GetCollection :one
-SELECT id, type, title, description, notes, artwork_url, item_count
+SELECT id, type, title, description, notes, artwork_url, item_count, artist, release_date
 FROM collections
 WHERE id = $1
 `
@@ -26,6 +26,8 @@ type GetCollectionRow struct {
 	Notes       string
 	ArtworkURL  *string
 	ItemCount   int32
+	Artist      *string
+	ReleaseDate *time.Time
 }
 
 func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (GetCollectionRow, error) {
@@ -39,6 +41,8 @@ func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (GetCollectio
 		&i.Notes,
 		&i.ArtworkURL,
 		&i.ItemCount,
+		&i.Artist,
+		&i.ReleaseDate,
 	)
 	return i, err
 }
@@ -143,7 +147,7 @@ func (q *Queries) ListCollectionItems(ctx context.Context, arg ListCollectionIte
 
 const listLibraryByAdded = `-- name: ListLibraryByAdded :many
 SELECT ul.collection_id, ul.added_at, ul.last_listened_at,
-       c.type, c.title, c.item_count, c.artwork_url
+       c.type, c.title, c.item_count, c.artwork_url, c.artist, c.release_date
 FROM user_library ul
 JOIN collections c ON c.id = ul.collection_id
 WHERE ul.user_id = $1
@@ -167,6 +171,8 @@ type ListLibraryByAddedRow struct {
 	Title          string
 	ItemCount      int32
 	ArtworkURL     *string
+	Artist         *string
+	ReleaseDate    *time.Time
 }
 
 func (q *Queries) ListLibraryByAdded(ctx context.Context, arg ListLibraryByAddedParams) ([]ListLibraryByAddedRow, error) {
@@ -191,6 +197,8 @@ func (q *Queries) ListLibraryByAdded(ctx context.Context, arg ListLibraryByAdded
 			&i.Title,
 			&i.ItemCount,
 			&i.ArtworkURL,
+			&i.Artist,
+			&i.ReleaseDate,
 		); err != nil {
 			return nil, err
 		}
@@ -205,7 +213,7 @@ func (q *Queries) ListLibraryByAdded(ctx context.Context, arg ListLibraryByAdded
 const listLibraryListened = `-- name: ListLibraryListened :many
 
 SELECT ul.collection_id, ul.added_at, ul.last_listened_at,
-       c.type, c.title, c.item_count, c.artwork_url
+       c.type, c.title, c.item_count, c.artwork_url, c.artist, c.release_date
 FROM user_library ul
 JOIN collections c ON c.id = ul.collection_id
 WHERE ul.user_id = $1
@@ -230,6 +238,8 @@ type ListLibraryListenedRow struct {
 	Title          string
 	ItemCount      int32
 	ArtworkURL     *string
+	Artist         *string
+	ReleaseDate    *time.Time
 }
 
 // Keyset pagination: every query takes the last seen (value, id) pair and
@@ -257,6 +267,8 @@ func (q *Queries) ListLibraryListened(ctx context.Context, arg ListLibraryListen
 			&i.Title,
 			&i.ItemCount,
 			&i.ArtworkURL,
+			&i.Artist,
+			&i.ReleaseDate,
 		); err != nil {
 			return nil, err
 		}
@@ -270,7 +282,7 @@ func (q *Queries) ListLibraryListened(ctx context.Context, arg ListLibraryListen
 
 const listLibraryNeverListened = `-- name: ListLibraryNeverListened :many
 SELECT ul.collection_id, ul.added_at, ul.last_listened_at,
-       c.type, c.title, c.item_count, c.artwork_url
+       c.type, c.title, c.item_count, c.artwork_url, c.artist, c.release_date
 FROM user_library ul
 JOIN collections c ON c.id = ul.collection_id
 WHERE ul.user_id = $1
@@ -295,6 +307,8 @@ type ListLibraryNeverListenedRow struct {
 	Title          string
 	ItemCount      int32
 	ArtworkURL     *string
+	Artist         *string
+	ReleaseDate    *time.Time
 }
 
 func (q *Queries) ListLibraryNeverListened(ctx context.Context, arg ListLibraryNeverListenedParams) ([]ListLibraryNeverListenedRow, error) {
@@ -319,6 +333,8 @@ func (q *Queries) ListLibraryNeverListened(ctx context.Context, arg ListLibraryN
 			&i.Title,
 			&i.ItemCount,
 			&i.ArtworkURL,
+			&i.Artist,
+			&i.ReleaseDate,
 		); err != nil {
 			return nil, err
 		}

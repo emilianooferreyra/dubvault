@@ -106,16 +106,20 @@ type libraryRow struct {
 	Title          string
 	ItemCount      int32
 	ArtworkURL     *string
+	Artist         *string
+	ReleaseDate    *time.Time
 }
 
 func (r libraryRow) toItem() LibraryItem {
 	item := LibraryItem{
 		Collection: CollectionSummary{
-			ID:         r.CollectionID,
-			Type:       r.Type,
-			Title:      r.Title,
-			ItemCount:  r.ItemCount,
-			ArtworkURL: r.ArtworkURL,
+			ID:          r.CollectionID,
+			Type:        r.Type,
+			Title:       r.Title,
+			ItemCount:   r.ItemCount,
+			ArtworkURL:  r.ArtworkURL,
+			Artist:      r.Artist,
+			ReleaseDate: dateString(r.ReleaseDate),
 		},
 		AddedAt: r.AddedAt.UTC(),
 	}
@@ -313,11 +317,13 @@ func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCurso
 
 	page := CollectionPage{
 		Summary: CollectionSummary{
-			ID:         col.ID,
-			Type:       col.Type,
-			Title:      col.Title,
-			ItemCount:  col.ItemCount,
-			ArtworkURL: col.ArtworkURL,
+			ID:          col.ID,
+			Type:        col.Type,
+			Title:       col.Title,
+			ItemCount:   col.ItemCount,
+			ArtworkURL:  col.ArtworkURL,
+			Artist:      col.Artist,
+			ReleaseDate: dateString(col.ReleaseDate),
 		},
 		Detail: CollectionDetail{Description: col.Description, Notes: col.Notes},
 	}
@@ -363,4 +369,13 @@ func (s *Service) Item(ctx context.Context, userID, id uuid.UUID) (PlayableItem,
 		DurationMs: r.DurationMs,
 		ProgressMs: r.ProgressMs,
 	}, nil
+}
+
+// dateString formats a date column as YYYY-MM-DD. A date has no time zone, so
+// it must not go out as a timestamp the client could shift to the day before.
+func dateString(d *time.Time) *string {
+	if d == nil {
+		return nil
+	}
+	return new(d.Format(time.DateOnly))
 }

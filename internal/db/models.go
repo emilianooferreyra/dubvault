@@ -27,6 +27,8 @@ type Collection struct {
 	OwnerID     *uuid.UUID
 	ItemCount   int32
 	UpdatedAt   time.Time
+	Artist      *string
+	ReleaseDate *time.Time
 }
 
 type CollectionItem struct {

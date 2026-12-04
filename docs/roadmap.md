@@ -15,13 +15,6 @@ For the phases already planned, see **Status** in the [README](../README.md).
 - Optionally, add the new item to a collection (`-collection <uuid>`).
 - Audio files never enter git: the source stays outside the repository and `media/` is ignored.
 
-## Collection subtitle: artist and release date
-
-The interview mock shows "Album - Nirvana" in the library and "Album - 26 Sep 1991" on the detail screen. `collections` has no artist or release date, so the client cannot build that line. "Playlist - 393 songs" already works from `item_count`.
-
-- Add `artist` (albums and podcasts) and `release_date` (albums) to `collections`, nullable because playlists have neither.
-- Expose them in `CollectionSummary` (both screens use the subtitle). Keep it light: two short fields, no tracks.
-
 ## Offline downloads (save button)
 
 The interview lists "Offline support (via save button)" as a non-functional requirement. The backend already handles the offline side of plays (late, batched, out of order). Downloading the audio itself is not designed or tested yet.

@@ -134,3 +134,9 @@ Short log of non-obvious choices: what was chosen, what was discarded and why, a
 - **Chosen:** `GET /collections/{id}?from_position=N` starts the first page at the first item whose `position` is at least `N` (`WHERE position > N-1`, the same keyset query as every page). Each item in a collection page now carries its `position`, so the client knows what to pass. Later pages use `next_cursor`; sending both is a `400 cursor_with_from_position`, and a value that is not plain digits is a `400 invalid_from_position`.
 - **Discarded:** an index (`OFFSET N`): positions can have gaps, and `OFFSET` reads and drops every earlier row (the convention tests forbid it). Also discarded: letting the client build a cursor from a position: cursors are opaque.
 - **Risk:** `position` is a sort key, not an index: with gaps, the 150th item is not at position 150. A deep link must store the item's `position`, not its row number.
+
+## 024 — Collection subtitle: two nullable columns, the date as YYYY-MM-DD
+
+- **Chosen:** `collections.artist` (albums and podcasts) and `collections.release_date` (albums), both nullable because playlists have neither. `CollectionSummary` carries them on both screens, so the client builds "Album - Nirvana" or "Album - 26 Sep 1991" itself. `release_date` is a `date` and goes out as `"1991-09-26"`, never as a timestamp, so no time zone can move it to the day before.
+- **Discarded:** a preformatted `subtitle` string: the two screens show different parts, and the format belongs to the client's locale. Also discarded: taking the artist from the tracks, which can have several.
+- **Risk:** nothing forces a playlist to keep them empty. Only the seed and SQL write collections today; a `CHECK` is the next step if an API starts editing them.

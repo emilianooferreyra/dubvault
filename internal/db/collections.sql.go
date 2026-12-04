@@ -35,8 +35,8 @@ func (q *Queries) AddCollectionItem(ctx context.Context, arg AddCollectionItemPa
 }
 
 const createCollection = `-- name: CreateCollection :exec
-INSERT INTO collections (id, type, title, description, notes, artwork_url, owner_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO collections (id, type, title, description, notes, artwork_url, owner_id, artist, release_date)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type CreateCollectionParams struct {
@@ -47,6 +47,8 @@ type CreateCollectionParams struct {
 	Notes       string
 	ArtworkURL  *string
 	OwnerID     *uuid.UUID
+	Artist      *string
+	ReleaseDate *time.Time
 }
 
 func (q *Queries) CreateCollection(ctx context.Context, arg CreateCollectionParams) error {
@@ -58,6 +60,8 @@ func (q *Queries) CreateCollection(ctx context.Context, arg CreateCollectionPara
 		arg.Notes,
 		arg.ArtworkURL,
 		arg.OwnerID,
+		arg.Artist,
+		arg.ReleaseDate,
 	)
 	return err
 }
