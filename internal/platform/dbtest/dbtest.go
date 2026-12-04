@@ -23,6 +23,10 @@ func New(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
+		// CI must run them: a silent skip there would look like a pass.
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_DATABASE_URL is not set in CI")
+		}
 		t.Skip("TEST_DATABASE_URL is not set: skipping integration test (make test sets it)")
 	}
 

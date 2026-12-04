@@ -1,5 +1,6 @@
 # Pull request gate, same as "make check": convention rules (golangci-lint,
-# see docs/conventions.md) and tests.
+# see docs/conventions.md) and tests, including the integration tests against
+# a real Postgres.
 name: check
 
 on:
@@ -13,6 +14,27 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A hung step (for example a slow package mirror) fails fast instead of
+    # holding the pull request for hours.
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: dubvault
+          POSTGRES_PASSWORD: dubvault
+          POSTGRES_DB: dubvault
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dubvault"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      # Each integration test creates and drops its own schema here
+      # (internal/platform/dbtest). In CI a missing URL fails instead of skipping.
+      TEST_DATABASE_URL: postgres://dubvault:dubvault@localhost:5432/dubvault?sslmode=disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -23,6 +45,13 @@ jobs:
         with:
           version: v2.15.0
       - name: Install ffmpeg (transcode tests)
-        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+        timeout-minutes: 5
+        # --no-install-recommends skips about a hundred optional packages, and
+        # removing man-db's auto-update skips rebuilding man pages after install.
+        run: |
+          command -v ffmpeg && exit 0
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
       - name: Test
         run: go test ./...
