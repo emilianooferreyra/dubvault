@@ -141,6 +141,7 @@ Every trade-off has a short entry in [`docs/decisions.md`](docs/decisions.md): w
 | `PUBLIC_BASE_URL` | `http://localhost:8080` | Base of `manifest_url`. On a phone, use the machine's LAN IP |
 | `MEDIA_URL_TTL` | `1h` | How long a signed URL works |
 | `DOWNLOAD_URL_TTL` | `6h` | How long the URLs of an offline download work |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:8081` | Browser origins allowed to call the API, comma-separated, written as browsers send them (lowercase `scheme://host[:port]`, punycode for non-ASCII hosts, no default port). The default is the Expo web dev server |
 | `MEDIA_DIR` | `./media` | HLS output, one folder per item |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary for the transcoder |
 | `FFPROBE_PATH` | `ffprobe` | ffprobe binary the transcoder reads tags and duration with |
@@ -176,7 +177,7 @@ The [conventions](docs/conventions.md) (no ORM, `log/slog`, JSON errors, keyset 
 
 ## Status
 
-All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (CORS for the web client, offline licenses...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
+All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (offline licenses, the transcoder Docker image...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
 
 ## Out of scope for v1
 

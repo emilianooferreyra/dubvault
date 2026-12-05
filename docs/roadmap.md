@@ -12,10 +12,6 @@ Downloads work since decision 025, but the audio is plain and never expires. Lar
 - Device registry and limits per user (for example 5 devices).
 - Encrypted HLS (AES-128, one key per item), with the key delivered only with a valid license. It means transcoding the catalog again.
 
-## CORS for a web client
-
-`/media` allows any origin (the signed URL is the authorization). The JSON API does not send CORS headers yet, and `X-User-ID` is a custom header, so browsers send a preflight `OPTIONS` request first. Needed before the web build of the client calls the API.
-
 ## Client: confirm HLS playback per platform
 
 For the Expo client (`dubvault-app`), test HLS early with a signed `manifest_url`:

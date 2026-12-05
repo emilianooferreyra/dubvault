@@ -78,7 +78,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpx.LogRequests(logger, httpx.RouterErrors(mux)),
+		Handler:           httpx.LogRequests(logger, httpx.CORS(cfg.CORSAllowedOrigins, httpx.RouterErrors(mux))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		// No WriteTimeout: /media streams files and must not be cut mid-response.
