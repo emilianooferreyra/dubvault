@@ -55,7 +55,7 @@ curl -H "$U" -X PUT localhost:8080/me/episodes/<episode id>/progress \
 | GET | `/collections/{id}?cursor=&limit=&from_position=` | `{summary, detail, items: PlayableItem[], next_cursor}`. `from_position` starts the first page at that position; each item carries its `position` |
 | GET | `/items/{id}` | `PlayableItem`, with `progress_ms` for episodes |
 | GET | `/items/{id}/stream` | `{type: "hls", manifest_url, expires_at}` |
-| GET | `/items/{id}/download?rendition=128k` | `{type: "hls", rendition, playlist_url, segments: [{path, url}], expires_at}`. URLs for an offline copy of one rendition |
+| GET | `/items/{id}/download?rendition=128k` | `{type: "hls", rendition, version, playlist_url, segments: [{path, url}], expires_at}`. URLs for an offline copy of one rendition |
 | GET | `/media/{token}/{exp}/{item_id}/{file}` | HLS manifest and segments; the signed URL is the authorization |
 | POST | `/me/plays` | Up to 500 play events, idempotent: `{accepted, duplicates, rejected}` |
 | PUT | `/me/episodes/{id}/progress` | Last write wins; returns the stored `{position_ms, updated_at}` |
@@ -82,8 +82,8 @@ player ── GET .../{id}/128k/seg_000.ts (relative, same token) ──▶ API:
 
 `/items/{id}/download?rendition=128k` returns the rendition's playlist and every segment it lists, signed with `DOWNLOAD_URL_TTL` (6 h by default, longer than streaming so a whole song downloads on a slow network). The client:
 
-1. Saves `playlist_url` as `index.m3u8` and each segment under its `path`, all in one folder per item. The playlist names its segments relatively, so the local copy plays as it is.
-2. If a URL answers `403 url_expired` (the download started near the expiry, or stalled), asks `/download` again and fetches only the segments it does not have yet.
+1. Saves `playlist_url` as `index.m3u8` and each segment under its `path`, all in one folder per item, and keeps `version`. The playlist names its segments relatively, so the local copy plays as it is.
+2. If a URL answers `403 url_expired` (the download started near the expiry, or stalled), asks `/download` again. With the same `version`, it fetches only the segments it does not have yet. With another `version`, the audio was published again under the same segment names, so it deletes what it saved and starts over.
 3. Plays the local `index.m3u8` and queues play events while offline; `/me/plays` accepts them late, in batches and out of order.
 
 An unknown or missing `rendition` answers `400 invalid_rendition` with the ones the item has. The audio is not encrypted and downloads have no expiry or device limit: see decision 025.

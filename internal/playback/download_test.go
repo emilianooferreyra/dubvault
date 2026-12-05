@@ -95,15 +95,12 @@ func TestDownloadRejectsInvalidID(t *testing.T) {
 	}
 }
 
-// A playlist that points outside its rendition folder is a broken package,
-// not a file to sign.
-func TestDownloadRefusesSegmentsOutsideTheRendition(t *testing.T) {
+// newPackage writes an HLS package for one item from files (paths relative
+// to the item folder) and returns a Downloads that serves it.
+func newPackage(t *testing.T, files map[string]string) (*Downloads, uuid.UUID, string) {
+	t.Helper()
 	mediaDir := t.TempDir()
 	item := uuid.New()
-	files := map[string]string{
-		"master.m3u8":    "#EXTM3U\n64k/index.m3u8\n",
-		"64k/index.m3u8": "#EXTM3U\n../secret.ts\n",
-	}
 	for name, body := range files {
 		p := filepath.Join(mediaDir, item.String(), name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -114,12 +111,90 @@ func TestDownloadRefusesSegmentsOutsideTheRendition(t *testing.T) {
 		}
 	}
 	d := NewDownloads(fakeStore{item: item.String() + "/master.m3u8"}, testSigner(t, time.Now()), baseURL, mediaDir)
+	return d, item, mediaDir
+}
 
-	_, err := d.Download(context.Background(), item, "64k")
+// wantInternalError checks that err is neither "no audio" nor a client error.
+func wantInternalError(t *testing.T, err error) {
+	t.Helper()
 	if err == nil || errors.Is(err, ErrNoStream) {
 		t.Fatalf("err = %v, want an internal error", err)
 	}
 	if _, ok := errors.AsType[*UnknownRenditionError](err); ok {
 		t.Fatalf("err = %v, want an internal error, not a client error", err)
+	}
+}
+
+// A playlist that points outside its rendition folder is a broken package,
+// not a file to sign.
+func TestDownloadRefusesSegmentsOutsideTheRendition(t *testing.T) {
+	d, item, _ := newPackage(t, map[string]string{
+		"master.m3u8":    "#EXTM3U\n64k/index.m3u8\n",
+		"64k/index.m3u8": "#EXTM3U\n../secret.ts\n",
+	})
+	_, err := d.Download(context.Background(), item, "64k")
+	wantInternalError(t, err)
+}
+
+// A playlist over the read limit must fail, not come back cut, with
+// segments missing from the list.
+func TestDownloadRefusesPlaylistOverTheLimit(t *testing.T) {
+	line := "#EXTINF:6.0,\nseg_000.ts\n"
+	big := "#EXTM3U\n" + strings.Repeat(line, maxPlaylistBytes/len(line)+1)
+	d, item, _ := newPackage(t, map[string]string{
+		"master.m3u8":    "#EXTM3U\n64k/index.m3u8\n",
+		"64k/index.m3u8": big,
+	})
+	_, err := d.Download(context.Background(), item, "64k")
+	wantInternalError(t, err)
+
+	// A playlist of exactly the limit is still read.
+	exact := big[:maxPlaylistBytes]
+	exact = exact[:strings.LastIndex(exact, "\n")+1]
+	exact += strings.Repeat("#", maxPlaylistBytes-len(exact))
+	d, item, _ = newPackage(t, map[string]string{
+		"master.m3u8":    "#EXTM3U\n64k/index.m3u8\n",
+		"64k/index.m3u8": exact,
+	})
+	if _, err := d.Download(context.Background(), item, "64k"); err != nil {
+		t.Fatalf("playlist of exactly %d bytes: %v", maxPlaylistBytes, err)
+	}
+}
+
+// Publishing an item again replaces its files under the same segment names.
+// The version changes, so a client that resumes a download knows that the
+// segments it saved belong to the old audio.
+func TestDownloadVersionChangesWhenTheAudioIsPublishedAgain(t *testing.T) {
+	d, item, mediaDir := newPackage(t, map[string]string{
+		"master.m3u8":    "#EXTM3U\n64k/index.m3u8\n",
+		"64k/index.m3u8": "#EXTM3U\nseg_000.ts\n",
+	})
+	first, err := d.Download(context.Background(), item, "64k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Version == "" {
+		t.Fatal("version is empty")
+	}
+	again, err := d.Download(context.Background(), item, "64k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Version != first.Version {
+		t.Fatalf("version changed with no new publish: %q, then %q", first.Version, again.Version)
+	}
+
+	// Same content, new files: what Publish does when it swaps the folder.
+	playlist := filepath.Join(mediaDir, item.String(), "64k", "index.m3u8")
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(playlist, later, later); err != nil {
+		t.Fatal(err)
+	}
+	republished, err := d.Download(context.Background(), item, "64k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if republished.Version == first.Version {
+		t.Fatalf("version %q did not change after a new publish", first.Version)
 	}
 }

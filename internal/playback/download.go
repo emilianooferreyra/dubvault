@@ -40,8 +40,11 @@ type DownloadFile struct {
 // DownloadInfo is what GET /items/{id}/download returns: one rendition's
 // playlist and every segment it lists, all signed with the same expiry.
 type DownloadInfo struct {
-	Type        string         `json:"type"`
-	Rendition   string         `json:"rendition"`
+	Type      string `json:"type"`
+	Rendition string `json:"rendition"`
+	// Version changes each time the item's audio is published again. A
+	// client that resumes a download with another version starts over.
+	Version     string         `json:"version"`
 	PlaylistURL string         `json:"playlist_url"`
 	Segments    []DownloadFile `json:"segments"`
 	ExpiresAt   time.Time      `json:"expires_at"`
@@ -77,7 +80,7 @@ func (d *Downloads) Download(ctx context.Context, itemID uuid.UUID, rendition st
 		return DownloadInfo{}, fmt.Errorf("asset %s: manifest %q is outside the item folder", itemID, manifest)
 	}
 
-	variants, err := d.readPlaylist(itemID, masterName)
+	variants, _, err := d.readPlaylist(itemID, masterName)
 	if err != nil {
 		return DownloadInfo{}, err
 	}
@@ -96,7 +99,7 @@ func (d *Downloads) Download(ctx context.Context, itemID uuid.UUID, rendition st
 		return DownloadInfo{}, &UnknownRenditionError{Requested: rendition, Available: available}
 	}
 
-	segments, err := d.readPlaylist(itemID, playlist)
+	segments, written, err := d.readPlaylist(itemID, playlist)
 	if err != nil {
 		return DownloadInfo{}, err
 	}
@@ -104,8 +107,11 @@ func (d *Downloads) Download(ctx context.Context, itemID uuid.UUID, rendition st
 	token, exp := d.signer.Sign(itemID)
 	prefix := d.baseURL + "/media/" + token + "/" + strconv.FormatInt(exp.Unix(), 10) + "/" + itemID.String() + "/"
 	info := DownloadInfo{
-		Type:        "hls",
-		Rendition:   rendition,
+		Type:      "hls",
+		Rendition: rendition,
+		// Publishing again writes new files under the same names, so the
+		// time the playlist was written tells one package from the next.
+		Version:     strconv.FormatInt(written.UnixNano(), 10),
 		PlaylistURL: prefix + playlist,
 		Segments:    make([]DownloadFile, 0, len(segments)),
 		ExpiresAt:   exp,
@@ -124,17 +130,23 @@ func (d *Downloads) Download(ctx context.Context, itemID uuid.UUID, rendition st
 }
 
 // readPlaylist returns the URI lines of an HLS playlist (every line that is
-// not blank and not a # tag or comment).
-func (d *Downloads) readPlaylist(itemID uuid.UUID, name string) ([]string, error) {
-	f, _, err := openMedia(d.mediaDir, itemID, name)
+// not blank and not a # tag or comment) and the time the file was written.
+func (d *Downloads) readPlaylist(itemID uuid.UUID, name string) ([]string, time.Time, error) {
+	f, info, err := openMedia(d.mediaDir, itemID, name)
 	if err != nil {
-		return nil, fmt.Errorf("item %s: open %q: %w", itemID, name, err)
+		return nil, time.Time{}, fmt.Errorf("item %s: open %q: %w", itemID, name, err)
 	}
 	defer f.Close()
 
-	data, err := io.ReadAll(io.LimitReader(f, maxPlaylistBytes))
+	// One byte over the limit tells a playlist that is too long from one
+	// that ends exactly at it, so a long playlist fails instead of coming
+	// back cut, with segments missing.
+	data, err := io.ReadAll(io.LimitReader(f, maxPlaylistBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("item %s: read %q: %w", itemID, name, err)
+		return nil, time.Time{}, fmt.Errorf("item %s: read %q: %w", itemID, name, err)
+	}
+	if len(data) > maxPlaylistBytes {
+		return nil, time.Time{}, fmt.Errorf("item %s: playlist %q is over %d bytes", itemID, name, maxPlaylistBytes)
 	}
 
 	var uris []string
@@ -145,5 +157,5 @@ func (d *Downloads) readPlaylist(itemID uuid.UUID, name string) ([]string, error
 			uris = append(uris, line)
 		}
 	}
-	return uris, sc.Err()
+	return uris, info.ModTime(), sc.Err()
 }
