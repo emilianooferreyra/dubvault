@@ -161,14 +161,65 @@ func isBrowserOrigin(o string) bool {
 		}
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
-		// Browsers write IPv4-mapped IPv6 addresses in hex, not as a.b.c.d.
-		return addr.Zone() == "" && !addr.Is4In6() && addr.String() == host
+		if addr.Is4() {
+			return addr.String() == host
+		}
+		return addr.Zone() == "" && ipv6Serialization(addr.As16()) == host
 	}
 	// Browsers read a host whose last label is a number as an IPv4 address
 	// and rewrite it (127.1 becomes 127.0.0.1), so it must parse above.
 	labels := strings.Split(strings.TrimSuffix(host, "."), ".")
 	last := labels[len(labels)-1]
 	return !isNumericLabel(last)
+}
+
+// ipv6Serialization writes an IPv6 address the way browsers do (the URL
+// Standard): pieces in lowercase hex, the first longest run of two or more
+// zero pieces as "::". Go's netip writes IPv4-mapped addresses as a.b.c.d
+// instead, so its String cannot be used.
+func ipv6Serialization(a [16]byte) string {
+	var pieces [8]uint16
+	for i := range pieces {
+		pieces[i] = uint16(a[2*i])<<8 | uint16(a[2*i+1])
+	}
+	compress, longest := -1, 1
+	for i := 0; i < len(pieces); {
+		if pieces[i] != 0 {
+			i++
+			continue
+		}
+		j := i
+		for j < len(pieces) && pieces[j] == 0 {
+			j++
+		}
+		if j-i > longest {
+			compress, longest = i, j-i
+		}
+		i = j
+	}
+
+	var b strings.Builder
+	ignoreZero := false
+	for i, p := range pieces {
+		if ignoreZero && p == 0 {
+			continue
+		}
+		ignoreZero = false
+		if i == compress {
+			if i == 0 {
+				b.WriteString("::")
+			} else {
+				b.WriteString(":")
+			}
+			ignoreZero = true
+			continue
+		}
+		b.WriteString(strconv.FormatUint(uint64(p), 16))
+		if i != len(pieces)-1 {
+			b.WriteString(":")
+		}
+	}
+	return b.String()
 }
 
 func isNumericLabel(l string) bool {

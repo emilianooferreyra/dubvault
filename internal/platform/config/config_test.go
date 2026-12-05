@@ -77,6 +77,11 @@ func TestLoadCORSOriginsAsBrowsersSendThem(t *testing.T) {
 		"https://xn--caf-dma.example",
 		"http://127.0.0.1:8081",
 		"http://[::1]:8081",
+		// IPv4-mapped IPv6 in hex, the way browsers write it.
+		"http://[::ffff:7f00:1]:8081",
+		// A lone zero piece is not compressed; on a tie the first run is.
+		"http://[1:0:2:3:4:5:6:7]",
+		"http://[1::2:0:0:3:4]",
 		"https://app.example.com:8443",
 		"https://app.example.com.",
 	}
@@ -121,6 +126,9 @@ func TestLoadErrors(t *testing.T) {
 		"CORS origin with port too large": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://localhost:65536"},
 		"CORS origin with long IPv6":      {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[0:0:0:0:0:0:0:1]:8081"},
 		"CORS origin with mapped IPv4":    {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[::ffff:127.0.0.1]:8081"},
+		"CORS origin with lone zero cut":  {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[1::2:3:4:5:6:7]"},
+		"CORS origin with later run cut":  {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[1:0:0:2::3:4]"},
+		"CORS origin with IPv6 zeros":     {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[::0001]"},
 		"CORS origin with short IPv4":     {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://127.1:8081"},
 		"CORS origin with IPv4 dot":       {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://127.0.0.1.:8081"},
 		"CORS origin is null":             {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "null"},
