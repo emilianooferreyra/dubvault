@@ -27,6 +27,9 @@ type Config struct {
 	MediaSecret string
 	// MediaURLTTL is how long a signed media URL works.
 	MediaURLTTL time.Duration
+	// DownloadURLTTL is how long the URLs for an offline download work. It is
+	// longer than MediaURLTTL so a whole song downloads on a slow network.
+	DownloadURLTTL time.Duration
 	// PublicBaseURL is where clients reach the API; media URLs are built on it.
 	PublicBaseURL string
 }
@@ -48,6 +51,7 @@ func load(getenv func(string) string) (Config, error) {
 		FFprobePath:     valueOr(getenv("FFPROBE_PATH"), "ffprobe"),
 		MediaSecret:     getenv("MEDIA_SECRET"),
 		MediaURLTTL:     time.Hour,
+		DownloadURLTTL:  6 * time.Hour,
 		PublicBaseURL:   valueOr(getenv("PUBLIC_BASE_URL"), "http://localhost:8080"),
 	}
 
@@ -75,6 +79,14 @@ func load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("config: invalid MEDIA_URL_TTL %q", v)
 		}
 		cfg.MediaURLTTL = d
+	}
+
+	if v := getenv("DOWNLOAD_URL_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("config: invalid DOWNLOAD_URL_TTL %q", v)
+		}
+		cfg.DownloadURLTTL = d
 	}
 
 	return cfg, nil

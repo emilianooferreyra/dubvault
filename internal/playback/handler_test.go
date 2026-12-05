@@ -44,7 +44,9 @@ func newFixture(t *testing.T) fixture {
 	item := uuid.New()
 	files := map[string]string{
 		filepath.Join(item.String(), "master.m3u8"):       "#EXTM3U\n64k/index.m3u8\n",
+		filepath.Join(item.String(), "64k", "index.m3u8"): "#EXTM3U\n#EXTINF:6.0,\nseg_000.ts\n#EXTINF:2.5,\nseg_001.ts\n#EXT-X-ENDLIST\n",
 		filepath.Join(item.String(), "64k", "seg_000.ts"): "segment-bytes",
+		filepath.Join(item.String(), "64k", "seg_001.ts"): "last-segment",
 		filepath.Join(item.String(), "notes.txt"):         "not media",
 		"secret.m3u8": "#EXTM3U\nsecret\n",
 	}
@@ -60,7 +62,12 @@ func newFixture(t *testing.T) fixture {
 
 	signer := testSigner(t, time.Now())
 	store := fakeStore{item: item.String() + "/master.m3u8"}
-	h := NewHandler(NewService(store, signer, baseURL+"/"), signer, mediaDir, slog.New(slog.DiscardHandler))
+	downloadSigner, err := NewSigner([]byte(strings.Repeat("k", MinSecretBytes)), 6*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	downloads := NewDownloads(store, downloadSigner, baseURL+"/", mediaDir)
+	h := NewHandler(NewService(store, signer, baseURL+"/"), downloads, signer, mediaDir, slog.New(slog.DiscardHandler))
 	mux := http.NewServeMux()
 	h.Register(mux, func(next http.Handler) http.Handler { return next })
 	return fixture{mux: mux, signer: signer, item: item}

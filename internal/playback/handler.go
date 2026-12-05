@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -24,14 +25,15 @@ var contentTypes = map[string]string{
 }
 
 type Handler struct {
-	svc      *Service
-	signer   *Signer
-	mediaDir string
-	logger   *slog.Logger
+	svc       *Service
+	downloads *Downloads
+	signer    *Signer
+	mediaDir  string
+	logger    *slog.Logger
 }
 
-func NewHandler(svc *Service, signer *Signer, mediaDir string, logger *slog.Logger) *Handler {
-	return &Handler{svc: svc, signer: signer, mediaDir: mediaDir, logger: logger}
+func NewHandler(svc *Service, downloads *Downloads, signer *Signer, mediaDir string, logger *slog.Logger) *Handler {
+	return &Handler{svc: svc, downloads: downloads, signer: signer, mediaDir: mediaDir, logger: logger}
 }
 
 // Register mounts the playback routes. /media needs no X-User-ID: the player
@@ -39,6 +41,7 @@ func NewHandler(svc *Service, signer *Signer, mediaDir string, logger *slog.Logg
 // authorization.
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	mux.Handle("GET /items/{id}/stream", requireUser(http.HandlerFunc(h.stream)))
+	mux.Handle("GET /items/{id}/download", requireUser(http.HandlerFunc(h.download)))
 	mux.HandleFunc("GET /media/{token}/{exp}/{item}/{file...}", h.media)
 }
 
@@ -58,6 +61,30 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal server error")
 	default:
 		// The URL is personal and short-lived: no shared caches.
+		w.Header().Set("Cache-Control", "no-store")
+		httpx.WriteJSON(w, http.StatusOK, info)
+	}
+}
+
+func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_id", "id must be a UUID")
+		return
+	}
+
+	info, err := h.downloads.Download(r.Context(), id, r.URL.Query().Get("rendition"))
+	unknown, isUnknown := errors.AsType[*UnknownRenditionError](err)
+	switch {
+	case errors.Is(err, ErrNoStream):
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "item not found or has no audio yet")
+	case isUnknown:
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_rendition",
+			"rendition must be one of: "+strings.Join(unknown.Available, ", "))
+	case err != nil:
+		h.logger.ErrorContext(r.Context(), "download request failed", "item_id", id, "err", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal server error")
+	default:
 		w.Header().Set("Cache-Control", "no-store")
 		httpx.WriteJSON(w, http.StatusOK, info)
 	}

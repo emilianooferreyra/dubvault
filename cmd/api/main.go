@@ -41,6 +41,11 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("config: MEDIA_SECRET: %w (generate one with: openssl rand -base64 48)", err)
 	}
+	// Same secret, longer TTL: /media verifies download URLs with signer.
+	downloadSigner, err := playback.NewSigner([]byte(cfg.MediaSecret), cfg.DownloadURLTTL)
+	if err != nil {
+		return fmt.Errorf("config: DOWNLOAD_URL_TTL: %w", err)
+	}
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	slog.SetDefault(logger)
@@ -62,7 +67,11 @@ func run() error {
 
 	queries := db.New(pool)
 	catalog.NewHandler(catalog.NewService(queries), logger).Register(mux, auth.Middleware)
-	playback.NewHandler(playback.NewService(queries, signer, cfg.PublicBaseURL), signer, cfg.MediaDir, logger).
+	playback.NewHandler(
+		playback.NewService(queries, signer, cfg.PublicBaseURL),
+		playback.NewDownloads(queries, downloadSigner, cfg.PublicBaseURL, cfg.MediaDir),
+		signer, cfg.MediaDir, logger,
+	).
 		Register(mux, auth.Middleware)
 	plays.NewHandler(plays.NewDBRecorder(pool), plays.NewProgressService(queries), logger).
 		Register(mux, auth.Middleware)

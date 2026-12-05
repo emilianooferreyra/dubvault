@@ -4,14 +4,13 @@ Work that is agreed but not scheduled yet. When a phase or a feature touches one
 
 For the phases already planned, see **Status** in the [README](../README.md).
 
-## Offline downloads (save button)
+## Offline licenses and device limits (after real authentication)
 
-The interview lists "Offline support (via save button)" as a non-functional requirement. The backend already handles the offline side of plays (late, batched, out of order). Downloading the audio itself is not designed or tested yet.
+Downloads work since decision 025, but the audio is plain and never expires. Large streaming apps also encrypt downloads, ask the app to check in every few weeks to keep them, and cap devices and downloads per account. That only makes sense once users are authenticated (JWT instead of `X-User-ID`).
 
-- Likely enough today: the client downloads one rendition (manifest and every segment) with the signed URLs from `/items/{id}/stream`, then plays the local files. Confirm that a full song downloads well within `MEDIA_URL_TTL`, and document the flow in the README.
-- A download that starts close to expiry, or stalls, gets `403 url_expired` on the remaining segments. The client then asks `/items/{id}/stream` again and resumes with the new URLs, skipping the segments it already has. Document this recovery with the flow.
-- Decide whether the client picks the rendition to download (for example 128k) or the API offers a download-specific response.
-- Out of scope for v1: download limits per user and DRM for downloaded files.
+- Offline license: the download carries an expiry, renewed when the app goes online; expired downloads stop playing.
+- Device registry and limits per user (for example 5 devices).
+- Encrypted HLS (AES-128, one key per item), with the key delivered only with a valid license. It means transcoding the catalog again.
 
 ## CORS for a web client
 
