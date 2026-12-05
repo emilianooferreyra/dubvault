@@ -141,7 +141,7 @@ Every trade-off has a short entry in [`docs/decisions.md`](docs/decisions.md): w
 | `PUBLIC_BASE_URL` | `http://localhost:8080` | Base of `manifest_url`. On a phone, use the machine's LAN IP |
 | `MEDIA_URL_TTL` | `1h` | How long a signed URL works |
 | `DOWNLOAD_URL_TTL` | `6h` | How long the URLs of an offline download work |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:8081` | Browser origins allowed to call the API, comma-separated (`scheme://host[:port]`). The default is the Expo web dev server |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:8081` | Browser origins allowed to call the API, comma-separated, written as browsers send them (lowercase `scheme://host[:port]`, punycode for non-ASCII hosts, no default port). The default is the Expo web dev server |
 | `MEDIA_DIR` | `./media` | HLS output, one folder per item |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary for the transcoder |
 | `FFPROBE_PATH` | `ffprobe` | ffprobe binary the transcoder reads tags and duration with |

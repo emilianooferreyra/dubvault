@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -107,9 +109,9 @@ func load(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
-// parseOrigins reads a comma-separated list of origins. Each one must look
-// exactly like a browser's Origin header, or it would never match: scheme and
-// host in lowercase, no path, and no port when it is the scheme's default.
+// parseOrigins reads a comma-separated list of origins. Each one must be
+// written exactly as a browser sends it in the Origin header, or it would
+// never match (see isBrowserOrigin).
 func parseOrigins(v string) ([]string, error) {
 	var origins []string
 	for o := range strings.SplitSeq(v, ",") {
@@ -117,11 +119,10 @@ func parseOrigins(v string) ([]string, error) {
 		if o == "" {
 			continue
 		}
-		u, err := url.Parse(o)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
-			u.String() != u.Scheme+"://"+u.Host || o != strings.ToLower(o) || hasDefaultPort(u) {
-			return nil, fmt.Errorf("config: invalid CORS_ALLOWED_ORIGINS entry %q (want it as browsers send it: "+
-				"lowercase scheme://host[:port], with no port 80 for http or 443 for https)", o)
+		if !isBrowserOrigin(o) {
+			return nil, fmt.Errorf("config: invalid CORS_ALLOWED_ORIGINS entry %q (write it as browsers send it: "+
+				"lowercase http(s)://host[:port], an ASCII host (punycode for other letters), "+
+				"no port 80 for http or 443 for https, nothing after the host)", o)
 		}
 		origins = append(origins, o)
 	}
@@ -131,8 +132,50 @@ func parseOrigins(v string) ([]string, error) {
 	return origins, nil
 }
 
-func hasDefaultPort(u *url.URL) bool {
-	return (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443")
+// isBrowserOrigin reports whether o is already in the form browsers serialize
+// an origin to: scheme://host[:port] in lowercase, the host in ASCII, IP
+// addresses in their shortest form, and the port in plain digits, left out
+// when it is the scheme's default.
+func isBrowserOrigin(o string) bool {
+	u, err := url.Parse(o)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return false
+	}
+	// Anything else in o (a path, a query, a fragment, user info, an empty
+	// port) or an uppercase letter makes it differ from the rebuilt origin.
+	host, port := u.Hostname(), u.Port()
+	rebuilt := u.Scheme + "://" + u.Host
+	if port == "" && strings.HasSuffix(u.Host, ":") || o != rebuilt || o != strings.ToLower(o) {
+		return false
+	}
+	for _, c := range []byte(host) {
+		if c >= 0x80 {
+			return false
+		}
+	}
+	if port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != port ||
+			(u.Scheme == "http" && n == 80) || (u.Scheme == "https" && n == 443) {
+			return false
+		}
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		// Browsers write IPv4-mapped IPv6 addresses in hex, not as a.b.c.d.
+		return addr.Zone() == "" && !addr.Is4In6() && addr.String() == host
+	}
+	// Browsers read a host whose last label is a number as an IPv4 address
+	// and rewrite it (127.1 becomes 127.0.0.1), so it must parse above.
+	labels := strings.Split(strings.TrimSuffix(host, "."), ".")
+	last := labels[len(labels)-1]
+	return !isNumericLabel(last)
+}
+
+func isNumericLabel(l string) bool {
+	if strings.HasPrefix(l, "0x") {
+		return true
+	}
+	return l != "" && strings.Trim(l, "0123456789") == ""
 }
 
 func valueOr(v, fallback string) string {

@@ -112,6 +112,11 @@ func TestCORSLeavesOtherRequestsUnchanged(t *testing.T) {
 			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 				t.Errorf("Access-Control-Allow-Origin = %q, want none", got)
 			}
+			// A cache that stored this answer must not hand it to an allowed
+			// origin, which needs the header.
+			if got := rec.Header().Get("Vary"); got != "Origin" {
+				t.Errorf("Vary = %q, want Origin", got)
+			}
 		})
 	}
 }

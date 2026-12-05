@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,6 +70,25 @@ func TestLoadOverrides(t *testing.T) {
 	}
 }
 
+// Origins written the way browsers send them are accepted unchanged.
+func TestLoadCORSOriginsAsBrowsersSendThem(t *testing.T) {
+	want := []string{
+		"http://localhost:8081",
+		"https://xn--caf-dma.example",
+		"http://127.0.0.1:8081",
+		"http://[::1]:8081",
+		"https://app.example.com:8443",
+		"https://app.example.com.",
+	}
+	cfg, err := load(env(map[string]string{"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": strings.Join(want, ",")}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !slices.Equal(cfg.CORSAllowedOrigins, want) {
+		t.Errorf("CORSAllowedOrigins = %q, want %q", cfg.CORSAllowedOrigins, want)
+	}
+}
+
 func TestLoadErrors(t *testing.T) {
 	cases := map[string]map[string]string{
 		"missing DATABASE_URL":      {},
@@ -91,6 +111,19 @@ func TestLoadErrors(t *testing.T) {
 		"CORS origin with uppercase host": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://App.Example.com"},
 		"CORS origin with port 443":       {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://app.example.com:443"},
 		"CORS origin with port 80":        {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://app.example.com:80"},
+		"CORS origin with non-ASCII host": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://café.example"},
+		"CORS origin with empty fragment": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://app.example.com#"},
+		"CORS origin with empty query":    {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://app.example.com?"},
+		"CORS origin with user info":      {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://me@app.example.com"},
+		"CORS origin with empty port":     {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://app.example.com:"},
+		"CORS origin with zero-led port":  {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://localhost:08081"},
+		"CORS origin with port 0":         {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://localhost:0"},
+		"CORS origin with port too large": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://localhost:65536"},
+		"CORS origin with long IPv6":      {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[0:0:0:0:0:0:0:1]:8081"},
+		"CORS origin with mapped IPv4":    {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://[::ffff:127.0.0.1]:8081"},
+		"CORS origin with short IPv4":     {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://127.1:8081"},
+		"CORS origin with IPv4 dot":       {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://127.0.0.1.:8081"},
+		"CORS origin is null":             {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "null"},
 	}
 	for name, vars := range cases {
 		t.Run(name, func(t *testing.T) {
