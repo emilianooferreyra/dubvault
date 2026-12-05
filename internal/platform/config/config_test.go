@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 )
@@ -31,6 +32,10 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.DownloadURLTTL != 6*time.Hour {
 		t.Errorf("DownloadURLTTL = %v, want 6h", cfg.DownloadURLTTL)
 	}
+	// The Expo dev server serves the web build on port 8081.
+	if !slices.Equal(cfg.CORSAllowedOrigins, []string{"http://localhost:8081"}) {
+		t.Errorf("CORSAllowedOrigins = %q, want [http://localhost:8081]", cfg.CORSAllowedOrigins)
+	}
 	if cfg.MediaDir != "./media" || cfg.FFmpegPath != "ffmpeg" || cfg.FFprobePath != "ffprobe" {
 		t.Errorf("MediaDir = %q, FFmpegPath = %q, FFprobePath = %q; want ./media, ffmpeg, ffprobe",
 			cfg.MediaDir, cfg.FFmpegPath, cfg.FFprobePath)
@@ -50,13 +55,16 @@ func TestLoadOverrides(t *testing.T) {
 		"MEDIA_URL_TTL":    "15m",
 		"DOWNLOAD_URL_TTL": "2h",
 		"PUBLIC_BASE_URL":  "https://api.example.com",
+		// Spaces and empty entries around the commas are ignored.
+		"CORS_ALLOWED_ORIGINS": " https://app.example.com, ,http://localhost:19006 ",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second ||
 		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" || cfg.FFprobePath != "/opt/bin/ffprobe" ||
-		cfg.MediaSecret != "s3cret" || cfg.MediaURLTTL != 15*time.Minute || cfg.DownloadURLTTL != 2*time.Hour || cfg.PublicBaseURL != "https://api.example.com" {
+		cfg.MediaSecret != "s3cret" || cfg.MediaURLTTL != 15*time.Minute || cfg.DownloadURLTTL != 2*time.Hour || cfg.PublicBaseURL != "https://api.example.com" ||
+		!slices.Equal(cfg.CORSAllowedOrigins, []string{"https://app.example.com", "http://localhost:19006"}) {
 		t.Errorf("overrides not applied: %+v", cfg)
 	}
 }
@@ -71,6 +79,13 @@ func TestLoadErrors(t *testing.T) {
 		"zero MEDIA_URL_TTL":        {"DATABASE_URL": "postgres://x", "MEDIA_URL_TTL": "0s"},
 		"invalid DOWNLOAD_URL_TTL":  {"DATABASE_URL": "postgres://x", "DOWNLOAD_URL_TTL": "later"},
 		"zero DOWNLOAD_URL_TTL":     {"DATABASE_URL": "postgres://x", "DOWNLOAD_URL_TTL": "0s"},
+		// Browsers send the origin as scheme://host[:port], with no path and no
+		// trailing slash, so any other shape would never match.
+		"CORS origin with a path":     {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://app.example.com/"},
+		"CORS origin without scheme":  {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "app.example.com"},
+		"CORS origin is a wildcard":   {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "*"},
+		"CORS origin with ftp scheme": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "ftp://app.example.com"},
+		"CORS origins all empty":      {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": " , "},
 	}
 	for name, vars := range cases {
 		t.Run(name, func(t *testing.T) {

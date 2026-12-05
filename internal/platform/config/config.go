@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -32,6 +34,9 @@ type Config struct {
 	DownloadURLTTL time.Duration
 	// PublicBaseURL is where clients reach the API; media URLs are built on it.
 	PublicBaseURL string
+	// CORSAllowedOrigins are the browser origins (scheme://host[:port]) that
+	// may call the JSON API: the web build of the client.
+	CORSAllowedOrigins []string
 }
 
 // Load reads the configuration from the process environment.
@@ -53,6 +58,8 @@ func load(getenv func(string) string) (Config, error) {
 		MediaURLTTL:     time.Hour,
 		DownloadURLTTL:  6 * time.Hour,
 		PublicBaseURL:   valueOr(getenv("PUBLIC_BASE_URL"), "http://localhost:8080"),
+		// The Expo dev server serves the web build on port 8081.
+		CORSAllowedOrigins: []string{"http://localhost:8081"},
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -89,7 +96,38 @@ func load(getenv func(string) string) (Config, error) {
 		cfg.DownloadURLTTL = d
 	}
 
+	if v := getenv("CORS_ALLOWED_ORIGINS"); v != "" {
+		origins, err := parseOrigins(v)
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.CORSAllowedOrigins = origins
+	}
+
 	return cfg, nil
+}
+
+// parseOrigins reads a comma-separated list of origins. Each one must look
+// exactly like a browser's Origin header (scheme://host[:port], no path), or
+// it would never match.
+func parseOrigins(v string) ([]string, error) {
+	var origins []string
+	for o := range strings.SplitSeq(v, ",") {
+		o = strings.TrimSpace(o)
+		if o == "" {
+			continue
+		}
+		u, err := url.Parse(o)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+			u.String() != u.Scheme+"://"+u.Host {
+			return nil, fmt.Errorf("config: invalid CORS_ALLOWED_ORIGINS entry %q (want scheme://host[:port])", o)
+		}
+		origins = append(origins, o)
+	}
+	if len(origins) == 0 {
+		return nil, fmt.Errorf("config: CORS_ALLOWED_ORIGINS %q lists no origin", v)
+	}
+	return origins, nil
 }
 
 func valueOr(v, fallback string) string {
