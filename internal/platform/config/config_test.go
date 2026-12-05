@@ -86,6 +86,11 @@ func TestLoadErrors(t *testing.T) {
 		"CORS origin is a wildcard":   {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "*"},
 		"CORS origin with ftp scheme": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "ftp://app.example.com"},
 		"CORS origins all empty":      {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": " , "},
+		// Browsers lowercase the host and drop the default port, so these
+		// spellings would never match the Origin header either.
+		"CORS origin with uppercase host": {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://App.Example.com"},
+		"CORS origin with port 443":       {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "https://app.example.com:443"},
+		"CORS origin with port 80":        {"DATABASE_URL": "postgres://x", "CORS_ALLOWED_ORIGINS": "http://app.example.com:80"},
 	}
 	for name, vars := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -108,8 +108,8 @@ func load(getenv func(string) string) (Config, error) {
 }
 
 // parseOrigins reads a comma-separated list of origins. Each one must look
-// exactly like a browser's Origin header (scheme://host[:port], no path), or
-// it would never match.
+// exactly like a browser's Origin header, or it would never match: scheme and
+// host in lowercase, no path, and no port when it is the scheme's default.
 func parseOrigins(v string) ([]string, error) {
 	var origins []string
 	for o := range strings.SplitSeq(v, ",") {
@@ -119,8 +119,9 @@ func parseOrigins(v string) ([]string, error) {
 		}
 		u, err := url.Parse(o)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
-			u.String() != u.Scheme+"://"+u.Host {
-			return nil, fmt.Errorf("config: invalid CORS_ALLOWED_ORIGINS entry %q (want scheme://host[:port])", o)
+			u.String() != u.Scheme+"://"+u.Host || o != strings.ToLower(o) || hasDefaultPort(u) {
+			return nil, fmt.Errorf("config: invalid CORS_ALLOWED_ORIGINS entry %q (want it as browsers send it: "+
+				"lowercase scheme://host[:port], with no port 80 for http or 443 for https)", o)
 		}
 		origins = append(origins, o)
 	}
@@ -128,6 +129,10 @@ func parseOrigins(v string) ([]string, error) {
 		return nil, fmt.Errorf("config: CORS_ALLOWED_ORIGINS %q lists no origin", v)
 	}
 	return origins, nil
+}
+
+func hasDefaultPort(u *url.URL) bool {
+	return (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443")
 }
 
 func valueOr(v, fallback string) string {
