@@ -55,6 +55,7 @@ curl -H "$U" -X PUT localhost:8080/me/episodes/<episode id>/progress \
 | GET | `/collections/{id}?cursor=&limit=&from_position=` | `{summary, detail, items: PlayableItem[], next_cursor}`. `from_position` starts the first page at that position; each item carries its `position` |
 | GET | `/items/{id}` | `PlayableItem`, with `progress_ms` for episodes |
 | GET | `/items/{id}/stream` | `{type: "hls", manifest_url, expires_at}` |
+| GET | `/items/{id}/download?rendition=128k` | `{type: "hls", rendition, version, playlist_url, segments: [{path, url}], expires_at}`. URLs for an offline copy of one rendition |
 | GET | `/media/{token}/{exp}/{item_id}/{file}` | HLS manifest and segments; the signed URL is the authorization |
 | POST | `/me/plays` | Up to 500 play events, idempotent: `{accepted, duplicates, rejected}` |
 | PUT | `/me/episodes/{id}/progress` | Last write wins; returns the stored `{position_ms, updated_at}` |
@@ -76,6 +77,16 @@ client ── GET /items/{id}/stream ──▶ API: assets row + HMAC ──▶ 
 client ── GET /media/{token}/{exp}/{id}/master.m3u8 ──▶ API: verify, serve file
 player ── GET .../{id}/128k/seg_000.ts (relative, same token) ──▶ API: verify, serve file
 ```
+
+### Offline: download one rendition, play the local files
+
+`/items/{id}/download?rendition=128k` returns the rendition's playlist and every segment it lists, signed with `DOWNLOAD_URL_TTL` (6 h by default, longer than streaming so a whole song downloads on a slow network). The client:
+
+1. Saves `playlist_url` as `index.m3u8` and each segment under its `path`, all in one folder per item, and keeps `version`. The playlist names its segments relatively, so the local copy plays as it is.
+2. If a URL answers `403 url_expired` (the download started near the expiry, or stalled), asks `/download` again. With the same `version`, it fetches only the segments it does not have yet. With another `version`, the audio was published again under the same segment names, so it deletes what it saved and starts over.
+3. Plays the local `index.m3u8` and queues play events while offline; `/me/plays` accepts them late, in batches and out of order.
+
+An unknown or missing `rendition` answers `400 invalid_rendition` with the ones the item has. The audio is not encrypted and downloads have no expiry or device limit: see decision 025.
 
 ### Plays: late, batched, out of order
 
@@ -129,6 +140,7 @@ Every trade-off has a short entry in [`docs/decisions.md`](docs/decisions.md): w
 | `MEDIA_SECRET` | required by the API | Signs media URLs; at least 32 bytes |
 | `PUBLIC_BASE_URL` | `http://localhost:8080` | Base of `manifest_url`. On a phone, use the machine's LAN IP |
 | `MEDIA_URL_TTL` | `1h` | How long a signed URL works |
+| `DOWNLOAD_URL_TTL` | `6h` | How long the URLs of an offline download work |
 | `MEDIA_DIR` | `./media` | HLS output, one folder per item |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg binary for the transcoder |
 | `FFPROBE_PATH` | `ffprobe` | ffprobe binary the transcoder reads tags and duration with |
@@ -164,7 +176,7 @@ The [conventions](docs/conventions.md) (no ORM, `log/slog`, JSON errors, keyset 
 
 ## Status
 
-All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (offline downloads, CORS for the web client...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
+All seven planned phases of v1 are done: setup, schema and seed, catalog, transcoder, playback, plays, and tests and docs. Agreed work that is not scheduled yet (CORS for the web client, offline licenses...) is in [`docs/roadmap.md`](docs/roadmap.md). The mobile client is next, in a separate repository.
 
 ## Out of scope for v1
 

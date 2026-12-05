@@ -28,6 +28,9 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("MediaURLTTL = %v, PublicBaseURL = %q, MediaSecret set = %v; want 1h, http://localhost:8080, unset",
 			cfg.MediaURLTTL, cfg.PublicBaseURL, cfg.MediaSecret != "")
 	}
+	if cfg.DownloadURLTTL != 6*time.Hour {
+		t.Errorf("DownloadURLTTL = %v, want 6h", cfg.DownloadURLTTL)
+	}
 	if cfg.MediaDir != "./media" || cfg.FFmpegPath != "ffmpeg" || cfg.FFprobePath != "ffprobe" {
 		t.Errorf("MediaDir = %q, FFmpegPath = %q, FFprobePath = %q; want ./media, ffmpeg, ffprobe",
 			cfg.MediaDir, cfg.FFmpegPath, cfg.FFprobePath)
@@ -45,6 +48,7 @@ func TestLoadOverrides(t *testing.T) {
 		"FFPROBE_PATH":     "/opt/bin/ffprobe",
 		"MEDIA_SECRET":     "s3cret",
 		"MEDIA_URL_TTL":    "15m",
+		"DOWNLOAD_URL_TTL": "2h",
 		"PUBLIC_BASE_URL":  "https://api.example.com",
 	}))
 	if err != nil {
@@ -52,7 +56,7 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.HTTPAddr != ":9000" || cfg.LogLevel != slog.LevelDebug || cfg.ShutdownTimeout != 3*time.Second ||
 		cfg.MediaDir != "/srv/media" || cfg.FFmpegPath != "/opt/bin/ffmpeg" || cfg.FFprobePath != "/opt/bin/ffprobe" ||
-		cfg.MediaSecret != "s3cret" || cfg.MediaURLTTL != 15*time.Minute || cfg.PublicBaseURL != "https://api.example.com" {
+		cfg.MediaSecret != "s3cret" || cfg.MediaURLTTL != 15*time.Minute || cfg.DownloadURLTTL != 2*time.Hour || cfg.PublicBaseURL != "https://api.example.com" {
 		t.Errorf("overrides not applied: %+v", cfg)
 	}
 }
@@ -65,6 +69,8 @@ func TestLoadErrors(t *testing.T) {
 		"negative SHUTDOWN_TIMEOUT": {"DATABASE_URL": "postgres://x", "SHUTDOWN_TIMEOUT": "-1s"},
 		"invalid MEDIA_URL_TTL":     {"DATABASE_URL": "postgres://x", "MEDIA_URL_TTL": "later"},
 		"zero MEDIA_URL_TTL":        {"DATABASE_URL": "postgres://x", "MEDIA_URL_TTL": "0s"},
+		"invalid DOWNLOAD_URL_TTL":  {"DATABASE_URL": "postgres://x", "DOWNLOAD_URL_TTL": "later"},
+		"zero DOWNLOAD_URL_TTL":     {"DATABASE_URL": "postgres://x", "DOWNLOAD_URL_TTL": "0s"},
 	}
 	for name, vars := range cases {
 		t.Run(name, func(t *testing.T) {
