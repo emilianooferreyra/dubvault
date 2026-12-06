@@ -72,19 +72,19 @@ func readFile(t *testing.T, path string) string {
 }
 
 func TestPublishWritesHLSPackage(t *testing.T) {
-	requireFFmpeg(t)
+	requireFFprobe(t)
 	mediaDir := t.TempDir()
 	itemID := uuid.New()
 	in := tone(t, "14")
 
 	// Publishing twice must replace the package and leave no temp folders.
 	for range 2 {
-		manifest, err := (Transcoder{}).Publish(t.Context(), in, mediaDir, itemID, DefaultRenditions)
+		pkg, err := (Transcoder{}).Publish(t.Context(), in, mediaDir, itemID, DefaultRenditions)
 		if err != nil {
 			t.Fatalf("Publish: %v", err)
 		}
-		if want := itemID.String() + "/master.m3u8"; manifest != want {
-			t.Errorf("manifest = %q, want %q", manifest, want)
+		if want := itemID.String() + "/master.m3u8"; pkg.Manifest != want {
+			t.Errorf("manifest = %q, want %q", pkg.Manifest, want)
 		}
 	}
 
@@ -118,7 +118,7 @@ func TestPublishWritesHLSPackage(t *testing.T) {
 }
 
 func TestPublishFailureKeepsNothing(t *testing.T) {
-	requireFFmpeg(t)
+	requireFFprobe(t)
 	mediaDir := t.TempDir()
 	bad := filepath.Join(t.TempDir(), "not-audio.mp3")
 	if err := os.WriteFile(bad, []byte("this is not audio"), 0o600); err != nil {

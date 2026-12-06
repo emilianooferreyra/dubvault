@@ -53,7 +53,7 @@ func decodeJPEG(t *testing.T, path string) image.Image {
 }
 
 func TestExtractCoverCropsToASquare(t *testing.T) {
-	requireFFmpeg(t)
+	requireFFprobe(t)
 	for _, size := range [][2]int{{1280, 720}, {640, 480}} {
 		t.Run(strconv.Itoa(size[0])+"x"+strconv.Itoa(size[1]), func(t *testing.T) {
 			in := withCover(t, size[0], size[1])
@@ -81,7 +81,7 @@ func TestExtractCoverCropsToASquare(t *testing.T) {
 }
 
 func TestExtractCoverWithoutCoverIsNotAnError(t *testing.T) {
-	requireFFmpeg(t)
+	requireFFprobe(t)
 	out := filepath.Join(t.TempDir(), CoverFile)
 
 	found, err := (Transcoder{}).ExtractCover(t.Context(), tone(t, "1"), out)
@@ -93,7 +93,7 @@ func TestExtractCoverWithoutCoverIsNotAnError(t *testing.T) {
 
 // A failed ffmpeg run leaves neither the cover nor its temporary file.
 func TestExtractCoverFailureLeavesNoFile(t *testing.T) {
-	requireFFmpeg(t)
+	requireFFprobe(t)
 	in := withCover(t, 640, 480)
 	out := filepath.Join(t.TempDir(), CoverFile)
 

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -12,6 +14,16 @@ import (
 	"github.com/emilianooferreyra/dubvault/internal/platform/dbtest"
 	"github.com/emilianooferreyra/dubvault/internal/transcode"
 )
+
+// requireFFprobe skips tests that run ffprobe (and ffmpeg, to make input).
+func requireFFprobe(t *testing.T) {
+	t.Helper()
+	for _, bin := range []string{"ffmpeg", "ffprobe"} {
+		if _, err := exec.LookPath(bin); err != nil {
+			t.Skip(bin + " not installed")
+		}
+	}
+}
 
 func ffmpeg(t *testing.T, args ...string) {
 	t.Helper()
@@ -42,9 +54,70 @@ func song(t *testing.T, withCover bool) string {
 	return out
 }
 
+// stallingProbe returns an ffprobe stand-in that creates started and then
+// waits, so a test can cancel while the cover is being extracted.
+func stallingProbe(t *testing.T) (probe, started string) {
+	t.Helper()
+	dir := t.TempDir()
+	started = filepath.Join(dir, "started")
+	probe = filepath.Join(dir, "ffprobe")
+	script := "#!/bin/sh\ntouch '" + started + "'\nexec sleep 30\n"
+	if err := os.WriteFile(probe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return probe, started
+}
+
+// Cancelling while the cover is extracted fails the command, so the item
+// must keep its previous audio and cover: the database row still points at
+// them.
+func TestPublishCancelledDuringCoverKeepsPreviousPackage(t *testing.T) {
+	requireFFprobe(t)
+	mediaDir := t.TempDir()
+	item := uuid.New()
+	if _, err := publish(t.Context(), transcode.Transcoder{}, song(t, true), mediaDir, item); err != nil {
+		t.Fatalf("first publish: %v", err)
+	}
+	folder := filepath.Join(mediaDir, item.String())
+	before, err := os.ReadFile(filepath.Join(folder, transcode.MasterPlaylist))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	probe, started := stallingProbe(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		for {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	}()
+
+	in := song(t, true)
+	if _, err := publish(ctx, transcode.Transcoder{FFprobe: probe}, in, mediaDir, item); err == nil {
+		t.Fatal("publish succeeded after being cancelled")
+	}
+	if _, err := os.Stat(filepath.Join(folder, transcode.CoverFile)); err != nil {
+		t.Errorf("previous cover: %v", err)
+	}
+	after, err := os.ReadFile(filepath.Join(folder, transcode.MasterPlaylist))
+	if err != nil || string(after) != string(before) {
+		t.Errorf("previous playlist changed or missing: %v", err)
+	}
+}
+
 // Both the import and the attach path go through publish, so the cover is
 // written next to the HLS files and recorded in the asset row.
 func TestPublishExtractsTheCover(t *testing.T) {
+	requireFFprobe(t)
 	mediaDir := t.TempDir()
 	item := uuid.New()
 
