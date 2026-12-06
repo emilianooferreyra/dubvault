@@ -49,9 +49,11 @@ func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (GetCollectio
 
 const getPlayableItem = `-- name: GetPlayableItem :one
 SELECT p.id, p.kind, p.title, p.artist, p.duration_ms,
-       ep.position_ms AS progress_ms
+       ep.position_ms AS progress_ms,
+       (a.artwork_path IS NOT NULL)::boolean AS has_artwork
 FROM playable_items p
 LEFT JOIN episode_progress ep ON ep.item_id = p.id AND ep.user_id = $1
+LEFT JOIN assets a ON a.item_id = p.id
 WHERE p.id = $2
 `
 
@@ -67,6 +69,7 @@ type GetPlayableItemRow struct {
 	Artist     string
 	DurationMs int32
 	ProgressMs *int32
+	HasArtwork bool
 }
 
 func (q *Queries) GetPlayableItem(ctx context.Context, arg GetPlayableItemParams) (GetPlayableItemRow, error) {
@@ -79,16 +82,19 @@ func (q *Queries) GetPlayableItem(ctx context.Context, arg GetPlayableItemParams
 		&i.Artist,
 		&i.DurationMs,
 		&i.ProgressMs,
+		&i.HasArtwork,
 	)
 	return i, err
 }
 
 const listCollectionItems = `-- name: ListCollectionItems :many
 SELECT ci.position, p.id, p.kind, p.title, p.artist, p.duration_ms,
-       ep.position_ms AS progress_ms
+       ep.position_ms AS progress_ms,
+       (a.artwork_path IS NOT NULL)::boolean AS has_artwork
 FROM collection_items ci
 JOIN playable_items p ON p.id = ci.item_id
 LEFT JOIN episode_progress ep ON ep.item_id = p.id AND ep.user_id = $1
+LEFT JOIN assets a ON a.item_id = p.id
 WHERE ci.collection_id = $2
   AND ci.position > $3
 ORDER BY ci.position
@@ -110,8 +116,11 @@ type ListCollectionItemsRow struct {
 	Artist     string
 	DurationMs int32
 	ProgressMs *int32
+	HasArtwork bool
 }
 
+// has_artwork: the API builds the artwork URL from the item ID, so the path
+// itself stays on the server.
 func (q *Queries) ListCollectionItems(ctx context.Context, arg ListCollectionItemsParams) ([]ListCollectionItemsRow, error) {
 	rows, err := q.db.Query(ctx, listCollectionItems,
 		arg.UserID,
@@ -134,6 +143,7 @@ func (q *Queries) ListCollectionItems(ctx context.Context, arg ListCollectionIte
 			&i.Artist,
 			&i.DurationMs,
 			&i.ProgressMs,
+			&i.HasArtwork,
 		); err != nil {
 			return nil, err
 		}

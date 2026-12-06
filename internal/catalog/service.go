@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -70,11 +71,22 @@ type Store interface {
 }
 
 type Service struct {
-	store Store
+	store   Store
+	baseURL string
 }
 
-func NewService(store Store) *Service {
-	return &Service{store: store}
+// NewService builds artwork URLs on baseURL (PUBLIC_BASE_URL), because the
+// phone's lock screen needs a full URL, not a path.
+func NewService(store Store, baseURL string) *Service {
+	return &Service{store: store, baseURL: strings.TrimRight(baseURL, "/")}
+}
+
+// artworkURL is {base}/artwork/{item_id}, or nil when the item has no cover.
+func (s *Service) artworkURL(id uuid.UUID, has bool) *string {
+	if !has {
+		return nil
+	}
+	return new(s.baseURL + "/artwork/" + id.String())
 }
 
 // First-page sentinels: every real row compares lower than (maxTime, maxID),
@@ -345,6 +357,7 @@ func (s *Service) Collection(ctx context.Context, userID, id uuid.UUID, rawCurso
 			Title:      r.Title,
 			Artist:     r.Artist,
 			DurationMs: r.DurationMs,
+			ArtworkURL: s.artworkURL(r.ID, r.HasArtwork),
 			ProgressMs: r.ProgressMs,
 			Position:   new(r.Position),
 		})
@@ -367,6 +380,7 @@ func (s *Service) Item(ctx context.Context, userID, id uuid.UUID) (PlayableItem,
 		Title:      r.Title,
 		Artist:     r.Artist,
 		DurationMs: r.DurationMs,
+		ArtworkURL: s.artworkURL(r.ID, r.HasArtwork),
 		ProgressMs: r.ProgressMs,
 	}, nil
 }

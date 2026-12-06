@@ -129,7 +129,7 @@ func walkDB(t *testing.T, svc *Service, user uuid.UUID, sort Sort, limit int, be
 
 func TestLibraryPaginationHasNoDuplicatesOrGaps(t *testing.T) {
 	pool, user, entries := newLibrary(t)
-	svc := NewService(db.New(pool))
+	svc := NewService(db.New(pool), apiBase)
 
 	for _, sort := range []Sort{SortRecent, SortAdded} {
 		want := expectedOrder(entries, sort)
@@ -149,7 +149,7 @@ func TestLibraryPaginationHasNoDuplicatesOrGaps(t *testing.T) {
 // after the moved one would shift and one would be shown twice.)
 func TestLibraryKeepsPagingWhenACollectionMovesUp(t *testing.T) {
 	pool, user, entries := newLibrary(t)
-	svc := NewService(db.New(pool))
+	svc := NewService(db.New(pool), apiBase)
 	want := expectedOrder(entries, SortRecent)
 	moved := want[len(want)-1] // last one, not reached yet
 
@@ -212,7 +212,7 @@ func TestCollectionPagesItemsInPositionOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := NewService(q)
+	svc := NewService(q, apiBase)
 	var got []uuid.UUID
 	cursor := ""
 	for {
@@ -264,7 +264,7 @@ func TestCollectionStartsFromPosition(t *testing.T) {
 		}
 	}
 
-	svc := NewService(q)
+	svc := NewService(q, apiBase)
 	var got []int32
 	first := true
 	cursor := ""

@@ -15,7 +15,7 @@ import (
 // fixture is enough to exercise the HTTP mapping.
 func TestCollectionFromPositionErrors(t *testing.T) {
 	mux := http.NewServeMux()
-	NewHandler(NewService(fixture()), slog.New(slog.NewTextHandler(io.Discard, nil))).
+	NewHandler(NewService(fixture(), apiBase), slog.New(slog.NewTextHandler(io.Discard, nil))).
 		Register(mux, func(h http.Handler) http.Handler { return h })
 	cursor, _ := pagination.Encode(map[string]any{"v": 0})
 	const coll = "/collections/00000000-0000-0000-0000-000000000001"

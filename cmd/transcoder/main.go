@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"syscall"
 	"time"
@@ -169,7 +170,8 @@ type txBeginnerQuerier interface {
 	txBeginner
 }
 
-// publish writes the HLS package for itemID and returns its asset row.
+// publish writes the HLS package for itemID, plus its cover when the file
+// has one, and returns its asset row.
 func publish(ctx context.Context, tc transcode.Transcoder, in, mediaDir string, itemID uuid.UUID) (db.UpsertAssetParams, error) {
 	manifest, err := tc.Publish(ctx, in, mediaDir, itemID, transcode.DefaultRenditions)
 	if err != nil {
@@ -179,5 +181,29 @@ func publish(ctx context.Context, tc transcode.Transcoder, in, mediaDir string, 
 	if err != nil {
 		return db.UpsertAssetParams{}, fmt.Errorf("encode renditions: %w", err)
 	}
-	return db.UpsertAssetParams{ItemID: itemID, ManifestPath: manifest, Renditions: renditions}, nil
+	artwork, err := cover(ctx, tc, in, mediaDir, itemID)
+	if err != nil {
+		return db.UpsertAssetParams{}, err
+	}
+	return db.UpsertAssetParams{ItemID: itemID, ManifestPath: manifest, Renditions: renditions, ArtworkPath: artwork}, nil
+}
+
+// cover extracts the file's embedded cover into the item folder Publish just
+// wrote, and returns its path relative to mediaDir, or nil when there is no
+// cover. A cover that fails to extract is logged and skipped: the audio is
+// what matters, and the item shows the app's placeholder instead.
+func cover(ctx context.Context, tc transcode.Transcoder, in, mediaDir string, itemID uuid.UUID) (*string, error) {
+	// itemID is a UUID, so the path cannot escape mediaDir.
+	rel := path.Join(itemID.String(), transcode.CoverFile)
+	found, err := tc.ExtractCover(ctx, in, filepath.Join(mediaDir, filepath.FromSlash(rel)))
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case err != nil:
+		slog.Warn("could not extract the cover; the item has no artwork", "item_id", itemID, "err", err)
+		return nil, nil
+	case !found:
+		return nil, nil
+	}
+	return &rel, nil
 }

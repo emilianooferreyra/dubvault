@@ -35,7 +35,7 @@ func TestSubtitleFromTheDatabase(t *testing.T) {
 		}
 	}
 
-	svc := NewService(q)
+	svc := NewService(q, apiBase)
 	lib, err := svc.Library(ctx, user, SortAdded, "", 10)
 	if err != nil {
 		t.Fatal(err)
