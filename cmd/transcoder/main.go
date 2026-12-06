@@ -169,15 +169,24 @@ type txBeginnerQuerier interface {
 	txBeginner
 }
 
-// publish writes the HLS package for itemID and returns its asset row.
+// publish writes the HLS package for itemID, plus its cover when the file
+// has one, and returns its asset row. A cover that fails to extract is
+// logged and skipped: the item shows the app's placeholder instead.
 func publish(ctx context.Context, tc transcode.Transcoder, in, mediaDir string, itemID uuid.UUID) (db.UpsertAssetParams, error) {
-	manifest, err := tc.Publish(ctx, in, mediaDir, itemID, transcode.DefaultRenditions)
+	pkg, err := tc.Publish(ctx, in, mediaDir, itemID, transcode.DefaultRenditions)
 	if err != nil {
 		return db.UpsertAssetParams{}, err
+	}
+	if pkg.CoverErr != nil {
+		slog.Warn("could not extract the cover; the item has no artwork", "item_id", itemID, "err", pkg.CoverErr)
+	}
+	var artwork *string
+	if pkg.Cover != "" {
+		artwork = &pkg.Cover
 	}
 	renditions, err := json.Marshal(transcode.DefaultRenditions)
 	if err != nil {
 		return db.UpsertAssetParams{}, fmt.Errorf("encode renditions: %w", err)
 	}
-	return db.UpsertAssetParams{ItemID: itemID, ManifestPath: manifest, Renditions: renditions}, nil
+	return db.UpsertAssetParams{ItemID: itemID, ManifestPath: pkg.Manifest, Renditions: renditions, ArtworkPath: artwork}, nil
 }

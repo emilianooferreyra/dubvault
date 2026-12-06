@@ -66,13 +66,14 @@ func run() error {
 	mux.Handle("GET /healthz", health.Handler(pool, logger))
 
 	queries := db.New(pool)
-	catalog.NewHandler(catalog.NewService(queries), logger).Register(mux, auth.Middleware)
+	catalog.NewHandler(catalog.NewService(queries, cfg.PublicBaseURL), logger).Register(mux, auth.Middleware)
 	playback.NewHandler(
 		playback.NewService(queries, signer, cfg.PublicBaseURL),
 		playback.NewDownloads(queries, downloadSigner, cfg.PublicBaseURL, cfg.MediaDir),
 		signer, cfg.MediaDir, logger,
 	).
 		Register(mux, auth.Middleware)
+	playback.NewArtwork(queries, cfg.MediaDir, logger).Register(mux)
 	plays.NewHandler(plays.NewDBRecorder(pool), plays.NewProgressService(queries), logger).
 		Register(mux, auth.Middleware)
 

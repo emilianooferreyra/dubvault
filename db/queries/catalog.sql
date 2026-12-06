@@ -39,12 +39,16 @@ SELECT id, type, title, description, notes, artwork_url, item_count, artist, rel
 FROM collections
 WHERE id = @id;
 
+-- has_artwork: the API builds the artwork URL from the item ID, so the path
+-- itself stays on the server.
 -- name: ListCollectionItems :many
 SELECT ci.position, p.id, p.kind, p.title, p.artist, p.duration_ms,
-       ep.position_ms AS progress_ms
+       ep.position_ms AS progress_ms,
+       (a.artwork_path IS NOT NULL)::boolean AS has_artwork
 FROM collection_items ci
 JOIN playable_items p ON p.id = ci.item_id
 LEFT JOIN episode_progress ep ON ep.item_id = p.id AND ep.user_id = @user_id
+LEFT JOIN assets a ON a.item_id = p.id
 WHERE ci.collection_id = @collection_id
   AND ci.position > @after_position
 ORDER BY ci.position
@@ -52,7 +56,9 @@ LIMIT @lim;
 
 -- name: GetPlayableItem :one
 SELECT p.id, p.kind, p.title, p.artist, p.duration_ms,
-       ep.position_ms AS progress_ms
+       ep.position_ms AS progress_ms,
+       (a.artwork_path IS NOT NULL)::boolean AS has_artwork
 FROM playable_items p
 LEFT JOIN episode_progress ep ON ep.item_id = p.id AND ep.user_id = @user_id
+LEFT JOIN assets a ON a.item_id = p.id
 WHERE p.id = @id;

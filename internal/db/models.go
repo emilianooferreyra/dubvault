@@ -15,6 +15,7 @@ type Asset struct {
 	ManifestPath string
 	Renditions   []byte
 	CreatedAt    time.Time
+	ArtworkPath  *string
 }
 
 type Collection struct {

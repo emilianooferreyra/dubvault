@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const getAssetArtwork = `-- name: GetAssetArtwork :one
+SELECT artwork_path FROM assets WHERE item_id = $1
+`
+
+func (q *Queries) GetAssetArtwork(ctx context.Context, itemID uuid.UUID) (*string, error) {
+	row := q.db.QueryRow(ctx, getAssetArtwork, itemID)
+	var artwork_path *string
+	err := row.Scan(&artwork_path)
+	return artwork_path, err
+}
+
 const getAssetManifest = `-- name: GetAssetManifest :one
 SELECT manifest_path FROM assets WHERE item_id = $1
 `
@@ -34,11 +45,12 @@ func (q *Queries) PlayableItemExists(ctx context.Context, id uuid.UUID) (bool, e
 }
 
 const upsertAsset = `-- name: UpsertAsset :exec
-INSERT INTO assets (item_id, manifest_path, renditions)
-VALUES ($1, $2, $3)
+INSERT INTO assets (item_id, manifest_path, renditions, artwork_path)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (item_id) DO UPDATE
 SET manifest_path = EXCLUDED.manifest_path,
     renditions    = EXCLUDED.renditions,
+    artwork_path  = EXCLUDED.artwork_path,
     created_at    = now()
 `
 
@@ -46,10 +58,17 @@ type UpsertAssetParams struct {
 	ItemID       uuid.UUID
 	ManifestPath string
 	Renditions   []byte
+	ArtworkPath  *string
 }
 
-// Re-transcoding an item replaces its asset row.
+// Re-transcoding an item replaces its asset row, cover included: a new file
+// without a cover leaves the item without one.
 func (q *Queries) UpsertAsset(ctx context.Context, arg UpsertAssetParams) error {
-	_, err := q.db.Exec(ctx, upsertAsset, arg.ItemID, arg.ManifestPath, arg.Renditions)
+	_, err := q.db.Exec(ctx, upsertAsset,
+		arg.ItemID,
+		arg.ManifestPath,
+		arg.Renditions,
+		arg.ArtworkPath,
+	)
 	return err
 }

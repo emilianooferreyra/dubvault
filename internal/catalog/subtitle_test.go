@@ -17,7 +17,7 @@ func TestLibraryItemsCarryTheSubtitle(t *testing.T) {
 	playlist := row("00000000-0000-0000-0000-00000000000b", 2, nil)
 	playlist.Type = "playlist"
 
-	page, err := NewService(&fakeStore{rows: []libraryRow{album, playlist}}).Library(context.Background(), uuid.Nil, SortAdded, "", 10)
+	page, err := NewService(&fakeStore{rows: []libraryRow{album, playlist}}, apiBase).Library(context.Background(), uuid.Nil, SortAdded, "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}

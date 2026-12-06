@@ -141,7 +141,7 @@ func TestLibraryPaginationHasNoGapsOrDuplicates(t *testing.T) {
 	}
 	for _, tc := range cases {
 		for limit := 1; limit <= 8; limit++ {
-			got := walk(t, NewService(fixture()), tc.sort, limit)
+			got := walk(t, NewService(fixture(), apiBase), tc.sort, limit)
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("sort=%s limit=%d: got %v, want %v", tc.sort, limit, got, tc.want)
 			}
@@ -150,7 +150,7 @@ func TestLibraryPaginationHasNoGapsOrDuplicates(t *testing.T) {
 }
 
 func TestLibraryRejectsCursorFromAnotherSort(t *testing.T) {
-	svc := NewService(fixture())
+	svc := NewService(fixture(), apiBase)
 	page, err := svc.Library(context.Background(), uuid.Nil, SortRecent, "", 2)
 	if err != nil || page.NextCursor == nil {
 		t.Fatalf("first page: err=%v next=%v", err, page.NextCursor)
@@ -163,7 +163,7 @@ func TestLibraryRejectsCursorFromAnotherSort(t *testing.T) {
 }
 
 func TestLibraryRejectsIncompleteCursor(t *testing.T) {
-	svc := NewService(fixture())
+	svc := NewService(fixture(), apiBase)
 	for _, raw := range []map[string]any{
 		{"s": "recent"},
 		{"s": "recent", "v": "2026-11-20T00:00:00Z"},
@@ -184,7 +184,7 @@ func (f *fakeStore) GetCollection(context.Context, uuid.UUID) (db.GetCollectionR
 }
 
 func TestCollectionCursorRequiresPosition(t *testing.T) {
-	svc := NewService(fixture())
+	svc := NewService(fixture(), apiBase)
 	missing, _ := pagination.Encode(map[string]any{})
 	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, missing, nil, 2); !errors.Is(err, pagination.ErrInvalidCursor) {
 		t.Errorf("cursor {}: err = %v, want ErrInvalidCursor", err)
@@ -215,7 +215,7 @@ func TestParseFromPosition(t *testing.T) {
 }
 
 func TestCollectionRejectsCursorWithFromPosition(t *testing.T) {
-	svc := NewService(fixture())
+	svc := NewService(fixture(), apiBase)
 	cursor, _ := pagination.Encode(map[string]any{"v": 0})
 	if _, err := svc.Collection(context.Background(), uuid.Nil, uuid.Nil, cursor, new(int32(5)), 2); !errors.Is(err, ErrCursorWithFromPosition) {
 		t.Errorf("cursor and from_position: err = %v, want ErrCursorWithFromPosition", err)

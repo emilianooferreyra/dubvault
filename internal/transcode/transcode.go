@@ -99,36 +99,59 @@ func (t Transcoder) Run(ctx context.Context, in, outDir string, renditions []Ren
 	return nil
 }
 
-// Publish transcodes into a temporary folder inside mediaDir and only then
-// swaps it into mediaDir/{itemID}. A reader never sees a half-written
-// package, and a failed run leaves the previous one in place. It returns the
-// manifest path relative to mediaDir, the value stored in assets.
-func (t Transcoder) Publish(ctx context.Context, in, mediaDir string, itemID uuid.UUID, renditions []Rendition) (string, error) {
+// Package is what Publish wrote, as paths relative to mediaDir: the values
+// stored in assets.
+type Package struct {
+	Manifest string
+	// Cover is empty when the input has no cover or it could not be
+	// extracted; CoverErr then says why, if there was one to extract.
+	Cover    string
+	CoverErr error
+}
+
+// Publish transcodes into a temporary folder inside mediaDir, extracts the
+// input's cover there, and only then swaps the folder into mediaDir/{itemID}.
+// A reader never sees a half-written package, and a failed or cancelled run
+// leaves the previous one (audio and cover) in place. A cover that fails to
+// extract does not fail the run: the audio is what matters.
+func (t Transcoder) Publish(ctx context.Context, in, mediaDir string, itemID uuid.UUID, renditions []Rendition) (Package, error) {
 	if err := os.MkdirAll(mediaDir, 0o755); err != nil {
-		return "", fmt.Errorf("transcode: create media dir: %w", err)
+		return Package{}, fmt.Errorf("transcode: create media dir: %w", err)
 	}
 
 	tmp, err := os.MkdirTemp(mediaDir, ".tmp-"+itemID.String()+"-")
 	if err != nil {
-		return "", fmt.Errorf("transcode: create temp dir: %w", err)
+		return Package{}, fmt.Errorf("transcode: create temp dir: %w", err)
 	}
 	// After a successful rename tmp no longer exists, so this is a no-op.
 	defer func() { _ = os.RemoveAll(tmp) }()
 
 	if err := t.Run(ctx, in, tmp, renditions); err != nil {
-		return "", err
+		return Package{}, err
+	}
+
+	// itemID is a UUID, so these paths cannot escape mediaDir.
+	pkg := Package{Manifest: path.Join(itemID.String(), MasterPlaylist)}
+	found, err := t.ExtractCover(ctx, in, filepath.Join(tmp, CoverFile))
+	switch {
+	case ctx.Err() != nil:
+		return Package{}, ctx.Err()
+	case err != nil:
+		pkg.CoverErr = err
+	case found:
+		pkg.Cover = path.Join(itemID.String(), CoverFile)
 	}
 
 	// itemID is a UUID, so the folder name cannot escape mediaDir.
 	final := filepath.Join(mediaDir, itemID.String())
 	if err := os.RemoveAll(final); err != nil {
-		return "", fmt.Errorf("transcode: remove previous package: %w", err)
+		return Package{}, fmt.Errorf("transcode: remove previous package: %w", err)
 	}
 	if err := os.Rename(tmp, final); err != nil {
-		return "", fmt.Errorf("transcode: move package into place: %w", err)
+		return Package{}, fmt.Errorf("transcode: move package into place: %w", err)
 	}
 
-	return path.Join(itemID.String(), MasterPlaylist), nil
+	return pkg, nil
 }
 
 // tail keeps the end of ffmpeg's stderr, where the actual error is.
